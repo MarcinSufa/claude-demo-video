@@ -435,7 +435,7 @@ def check_scene_alignment(lines, ownership, tolerance=None):
     A line is attributed to the window it STARTS in -- that is the scene the
     narration is "about" -- and any part of the line still playing past that
     window's end (or before its start) is the overrun. This reproduces the
-    real CON-9725 incident exactly: a bug-description line starting on BEFORE
+    reference incident exactly: a bug-description line starting on BEFORE
     footage that bleeds into AFTER footage past the 21.4s cut is flagged with
     overrun 2.2 (line ends at 23.6s), while a tuned line landing within
     tolerance of the cut is not flagged.

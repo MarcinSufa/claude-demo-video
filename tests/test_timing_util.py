@@ -95,7 +95,7 @@ class EstimateVoSeconds(unittest.TestCase):
         self.assertEqual(timing_util.estimate_vo_seconds([], wpm=115), 0.0)
 
     def test_leading_offset_and_per_line_overhead_are_additive(self):
-        # New calibration kwargs (CON-9725 slice); default 0.0 preserves the two
+        # New calibration kwargs; default 0.0 preserves the two
         # tests above unchanged.
         voiceover = [{"text": "one two", "pause_after": 0.0},
                      {"text": "three", "pause_after": 0.0}]
@@ -119,8 +119,8 @@ class SceneSpans(unittest.TestCase):
         self.assertEqual(timing_util.scene_spans([], 1.0, 0.6), [])
 
     def test_three_scene_spans_match_the_reference_build(self):
-        # Real CON-9725 arc: c1 html_mockup 0->8, c2 before_after 7.4->35.4,
-        # c3 endcards 34.8->46.8 (brief-timing.md).
+        # Reference build arc: c1 html_mockup 0->8, c2 before_after 7.4->35.4,
+        # c3 endcards 34.8->46.8.
         spans = timing_util.scene_spans([8.0, 28.0, 12.0], 1.0, 0.6)
         starts_ends = [(round(s, 2), round(e, 2)) for s, e, *_ in spans]
         self.assertEqual(starts_ends, [(0.0, 8.0), (7.4, 35.4), (34.8, 46.8)])
