@@ -313,7 +313,7 @@ def scene_spans(raw_durations, speedup=1.0, crossfade=0.6, scene_plan=None,
     gets an EXTRA sub-span for its internal BEFORE->AFTER cut (see
     _composite_local_cut) -- without this, a check that only looks at
     inter-scene boundaries misses cuts that happen INSIDE a scene, which is
-    the actual defect this feature exists to catch (brief-timing.md Problem B).
+    the actual defect this feature exists to catch.
 
     Each span is a tuple (start, end, meta) where meta marks which of its
     edges are a hard cut rather than a blended crossfade transition (e.g. the
@@ -340,8 +340,7 @@ def scene_spans(raw_durations, speedup=1.0, crossfade=0.6, scene_plan=None,
             # not a naive unshifted cumulative sum -- every scene after the
             # first has already been pulled left by `i * crossfade` worth of
             # overlap with its predecessors, and the internal cut must move
-            # with it (see brief-timing.md Problem B / CON evidence sampling
-            # the real render frame-by-frame).
+            # with it.
             boundary = start + local_cut / speedup
             spans.append((start, boundary, {"hard_right": True}))
             spans.append((boundary, end, {"hard_left": True}))

@@ -340,7 +340,7 @@ class MeasureVoiceRateTokenization(unittest.TestCase):
 class MeasureVoiceRate(unittest.TestCase):
     def test_matches_the_briefs_measured_rate(self):
         # 100 words, 7.8s internal pauses, 1.2s leading offset, 43.9s speech-end
-        # -> effective rate ~172 wpm (brief-timing.md Problem A).
+        # -> effective rate ~172 wpm.
         text = " ".join(["x"] * 100)
         words = {"lines": [{"line_start": 1.2, "line_end": 43.9, "text": text,
                              "words": ["x"] * 100}]}
