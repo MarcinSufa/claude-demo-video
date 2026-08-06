@@ -160,15 +160,15 @@ def measure_voice_rate(words_data, pause_afters, seg_durs=None):
 
     per_line_overhead is edge-tts's per-segment padding (silence baked into
     each segment mp3 before/after the spoken words, scaling with line count
-    rather than word count -- see fusion-timing.md D4), measured as
-    seg_dur_i - (line_end_i - line_start_i): the real segment length minus
-    that line's own word span. This is an INDEPENDENT measurement (seg_dur
-    comes from ffprobe on the actual mp3, not from the wpm fit above) -- unlike
-    the previous approach, which fit wpm so total speaking time equalled the
-    sum of line durations and then computed residuals against that same fit;
-    those residuals summed to zero by construction, so they measured nothing
-    (grok-review.md finding 3). Without `seg_durs`, nothing is measured and
-    per_line_overhead is reported as 0.0 (never a fabricated identity).
+    rather than word count), measured as seg_dur_i - (line_end_i - line_start_i):
+    the real segment length minus that line's own word span. This is an
+    INDEPENDENT measurement (seg_dur comes from ffprobe on the actual mp3, not
+    from the wpm fit above) -- unlike the previous approach, which fit wpm so
+    total speaking time equalled the sum of line durations and then computed
+    residuals against that same fit; those residuals summed to zero by
+    construction, so they measured nothing. Without `seg_durs`, nothing is
+    measured and per_line_overhead is reported as 0.0 (never a fabricated
+    identity).
 
     Returns a dict: wpm, per_line_overhead, total_words, leading_offset,
     internal_pauses, speech_end, line_count.

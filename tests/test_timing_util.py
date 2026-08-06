@@ -381,8 +381,8 @@ class MeasureVoiceRate(unittest.TestCase):
 
     def test_per_line_overhead_measures_real_segment_padding_per_line(self):
         # Different padding per line -> different (non-averaged-to-zero) result;
-        # this is the actual thing D4 asked to measure (fusion-timing.md D4:
-        # edge-tts segment padding that scales with line count, not word count).
+        # this is the actual thing to measure: edge-tts segment padding that
+        # scales with line count, not word count.
         words = {"lines": [
             {"line_start": 0.0, "line_end": 2.0, "text": " ".join(["x"] * 10), "words": ["x"] * 10},
             {"line_start": 2.5, "line_end": 4.5, "text": " ".join(["x"] * 10), "words": ["x"] * 10},

@@ -60,10 +60,10 @@ def _cached_wpm(entry):
 def resolve_wpm(cfg):
     """Which wpm --plan should use, and where it came from.
 
-    Resolution order (fusion-timing.md Decision/A): explicit voice.wpm always
-    wins > a calibration-cache hit for this exact (voice_id, rate) > the
-    uncalibrated 115 default. --plan prints the source so a stale/absent
-    cache is never mistaken for a calibrated estimate.
+    Resolution order: explicit voice.wpm always wins > a calibration-cache
+    hit for this exact (voice_id, rate) > the uncalibrated 115 default. --plan
+    prints the source so a stale/absent cache is never mistaken for a
+    calibrated estimate.
 
     The leading_offset / per_line_overhead calibration terms come from the
     cache entry for this exact (voice_id, rate) whenever one exists -- even

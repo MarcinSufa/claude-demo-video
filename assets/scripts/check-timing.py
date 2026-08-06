@@ -95,9 +95,8 @@ def _check_scene_alignment(words):
     PRE-speedup seconds, so it needs the REAL project speedup to land in the
     same (post-speedup) units as the probed durations -- passed separately as
     composite_speedup. Mixing the two without this conversion was a FATAL bug
-    (see .conduct/grok-review.md finding 1): at the default speedup 1.2 it
-    misplaced the internal cut by ~2.3s, and past speedup 2.0 it dropped the
-    sub-boundary entirely.
+    At the default speedup 1.2 it misplaced the internal cut by ~2.3s, and
+    past speedup 2.0 it dropped the sub-boundary entirely.
     """
     try:
         plan_path = os.environ.get("DEMO_PLAN", "scene-plan.json")

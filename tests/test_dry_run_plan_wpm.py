@@ -1,4 +1,4 @@
-"""Tests for dry-run-plan.resolve_wpm (fusion-timing.md Decision/A)."""
+"""Tests for dry-run-plan.resolve_wpm."""
 import importlib.util
 import json
 import os
