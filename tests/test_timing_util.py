@@ -159,7 +159,7 @@ class SceneSpans(unittest.TestCase):
         # the duration scaling. But half_duration in scene-plan.json is always
         # authored in PRE-speedup source-footage seconds (plan-scenes.py just
         # copies the authored brand.yaml value through). Mixing those units
-        # without a conversion is FATAL finding 1: at the default project
+        # without a conversion is FATAL: at the default project
         # speedup 1.20 with half_duration 14, the cut lands 2.33s late (start
         # + 14.0 instead of start + 14/1.2 = start + 11.67).
         real_speedup = 1.2
@@ -183,7 +183,7 @@ class SceneSpans(unittest.TestCase):
         self.assertFalse(any(abs(e - wrong_cut) < 1e-6 for e in edges))
 
     def test_out_of_range_composite_cut_is_dropped_with_a_warning_not_silently(self):
-        # finding 3 + finding 5: at a high project speedup, an authored
+        # At a high project speedup, an authored
         # half_duration (always pre-speedup seconds) can convert to a
         # local_cut that no longer fits inside the scene's own (post-speedup)
         # probed length -- the composite_cut_matches_check_timing_call_shape
@@ -222,7 +222,7 @@ class SceneOwnership(unittest.TestCase):
         self.assertTrue(all(not w["warning"] for w in ownership))
 
     def test_dropped_composite_cut_warning_propagates_into_ownership_window(self):
-        # finding 3: scene_spans() attaches a warning to the span meta when a
+        # scene_spans() attaches a warning to the span meta when a
         # composite sub-boundary is dropped as out-of-range; scene_ownership
         # (what check-timing.py actually iterates and prints) must not lose
         # that warning on the way through.
@@ -361,7 +361,7 @@ class MeasureVoiceRate(unittest.TestCase):
         self.assertEqual(result["per_line_overhead"], 0.0)
 
     def test_per_line_overhead_is_not_a_tautology(self):
-        # FATAL/MAJOR finding 3 (grok-review.md #3): the OLD implementation fit
+        # FATAL/MAJOR: the OLD implementation fit
         # wpm so total speaking time == sum(line durations), then computed
         # per-line residuals against that SAME fit -- residuals sum to zero by
         # construction, so mean residual was always ~0 regardless of the real
@@ -392,7 +392,7 @@ class MeasureVoiceRate(unittest.TestCase):
         self.assertAlmostEqual(result["per_line_overhead"], 0.5, places=3)
 
     def test_wpm_refit_from_pure_word_spans_when_seg_durs_present(self):
-        # grok-review2.md finding A: without seg_durs, wpm is fit from
+        # Without seg_durs, wpm is fit from
         # speech_end - leading - pauses, which already absorbs segment
         # padding -- so adding per_line_overhead on top double-counts it.
         # With seg_durs, wpm must instead be fit from the sum of pure word
@@ -440,7 +440,6 @@ class MeasureVoiceRate(unittest.TestCase):
 
 class RoundTripEstimateMatchesMeasurement(unittest.TestCase):
     def test_estimate_vo_seconds_recovers_measure_voice_rate_speech_end(self):
-        # The acceptance test grok-review2.md finding A calls out as missing:
         # feed measure_voice_rate a realistic multi-line fixture with
         # non-zero padding, then feed ITS OUTPUTS into estimate_vo_seconds,
         # and the result must come back to the original speech-end -- i.e.
@@ -513,7 +512,7 @@ class RoundTripEstimateMatchesMeasurement(unittest.TestCase):
 
 class CalibrationPasteLines(unittest.TestCase):
     def test_includes_wpm_and_notes_cache_only_offsets(self):
-        # residual 1 (grok-review2.md C): make-vo.py's paste hint used to
+        # make-vo.py's paste hint used to
         # print only `wpm:`, silently dropping leading_offset/per_line_overhead
         # for an author who pastes it into a fresh checkout with no cache
         # file on disk. Print (or clearly document) the full calibration.

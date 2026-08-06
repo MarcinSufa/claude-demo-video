@@ -1,6 +1,6 @@
 """Wiring coverage for check-timing.py's composite_speedup= argument.
 
-grok-review2.md residual 3: if someone drops `composite_speedup=speedup` from
+If someone drops `composite_speedup=speedup` from
 the `timing_util.scene_spans(...)` call in `_check_scene_alignment`, no
 existing test fails -- the pure timing_util tests exercise scene_spans
 directly (always passing composite_speedup themselves) and never go through
@@ -94,7 +94,7 @@ class CompositeSpeedupWiring(unittest.TestCase):
                        f"expected a scene-alignment violation using the real "
                        f"project speedup ({speedup}) for the composite cut; "
                        f"got:\n{output}")
-        # finding 5: a bare "WARNING" substring match would also pass if the
+        # A bare "WARNING" substring match would also pass if the
         # kwarg WERE dropped -- check_scene_alignment still fires a violation
         # against the wrong (unconverted) cut, just at the wrong overrun.
         # Pin the actual numbers so this test fails if composite_speedup
@@ -110,7 +110,7 @@ class CompositeSpeedupWiring(unittest.TestCase):
 
 
 class StaleWordsHardFail(unittest.TestCase):
-    """finding 5: check-timing.py's stale-mtime guard (main(), gap >
+    """check-timing.py's stale-mtime guard (main(), gap >
     STALE_WORDS_GAP_SECONDS) had no unit coverage -- only the two green
     paths (missing files) and the scene-alignment warn-only path were
     tested. This pins the hard-fail path itself: a vo-words.json far older

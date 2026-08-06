@@ -40,7 +40,7 @@ def scene_duration(entry):
 def _safe_float(value, default=0.0):
     """float() that tolerates missing/None/non-numeric cache values instead of
     raising -- a hand-edited or partially-written vo-calibration.json must
-    degrade gracefully, never crash --plan (finding 6)."""
+    degrade gracefully, never crash --plan."""
     try:
         return float(value)
     except (TypeError, ValueError):
@@ -50,7 +50,7 @@ def _safe_float(value, default=0.0):
 def _cached_wpm(entry):
     """Validate a calibration-cache wpm value. None if missing, non-numeric,
     or <= 0 -- a null or zero wpm must never reach estimate_vo_seconds, where
-    it would crash (float(None)) or divide by zero (finding 6)."""
+    it would crash (float(None)) or divide by zero."""
     if not entry:
         return None
     wpm = _safe_float(entry.get("wpm"), default=None)
@@ -70,8 +70,7 @@ def resolve_wpm(cfg):
     on the explicit-wpm path. Pinning voice.wpm (our own recommended
     workflow, printed by make-vo.py) only overrides the RATE; it says nothing
     about leading silence or per-segment padding, and forcing those to 0.0
-    made following our advice strictly worse than leaving the cache alone
-    (finding 4).
+    made following our advice strictly worse than leaving the cache alone.
 
     Without a cache entry (fresh checkout, no .build/vo-calibration.json),
     leading_offset falls back to voice.leading_silence -- a real, documented
@@ -111,9 +110,9 @@ def resolve_wpm(cfg):
                 source += " (+ cached leading offset/overhead for this voice/rate)"
             return explicit_wpm, cached_leading, cached_overhead, source
         # An explicit voice.wpm <= 0 is the same crash class as a cached
-        # zero/negative wpm (finding 6): it would reach estimate_vo_seconds
+        # zero/negative wpm: it would reach estimate_vo_seconds
         # and either divide by zero or produce a nonsensical estimate. It
-        # must still carry cached_leading/cached_overhead (finding 1) --
+        # must still carry cached_leading/cached_overhead --
         # only the RATE is invalid, not the leading-silence/overhead terms.
         return (115.0, cached_leading, cached_overhead,
                 "uncalibrated default (115 wpm) -- voice.wpm invalid")
@@ -125,14 +124,14 @@ def resolve_wpm(cfg):
     if entry is not None:
         # entry exists for this voice/rate but its wpm is missing/invalid --
         # don't crash or silently divide by zero downstream, label it
-        # clearly. Still carry that entry's own leading_offset/overhead
-        # (finding 1): only the wpm field in it is unusable.
+        # clearly. Still carry that entry's own leading_offset/overhead:
+        # only the wpm field in it is unusable.
         return (115.0, cached_leading, cached_overhead,
                 "uncalibrated default (115 wpm) -- cached wpm invalid")
 
     # No cache entry at all -- the common case (fresh checkout, nothing built
     # yet). cached_leading already fell back to voice.leading_silence (or its
-    # 0.2 default) above; return it rather than discarding it (finding 1).
+    # 0.2 default) above; return it rather than discarding it.
     return 115.0, cached_leading, cached_overhead, "uncalibrated default (115 wpm)"
 
 

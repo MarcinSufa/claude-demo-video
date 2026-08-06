@@ -143,8 +143,7 @@ def measure_voice_rate(words_data, pause_afters, seg_durs=None):
       additive, so estimate_vo_seconds's
       `words/wpm*60 + leading + pauses + overhead*n` reconstructs speech_end
       to within one segment's trailing pad, instead of double-counting the
-      padding that a speech_end-based wpm already absorbed (grok-review2.md
-      finding A). It is not exact: per_line_overhead is an AVERAGE across
+      padding that a speech_end-based wpm already absorbed. It is not exact: per_line_overhead is an AVERAGE across
       lines, but the last line's own trailing pad is the one term
       speech_end never includes (speech_end is last-WORD end, not segment
       end) and estimate_vo_seconds has no way to single that line out from
@@ -176,7 +175,7 @@ def measure_voice_rate(words_data, pause_afters, seg_durs=None):
     lines = list(words_data.get("lines") or [])
     # Count words the same way estimate_vo_seconds does -- str.split() on the
     # authored line text -- not len(ln["words"]), the raw edge-tts
-    # WordBoundary token count (finding 2). The two disagree on hyphenated
+    # WordBoundary token count. The two disagree on hyphenated
     # words and contractions (edge-tts emits separate tokens for "well-known"
     # and "can't"'s suffix), which inflates the WordBoundary count relative
     # to split(). A wpm fit against that inflated count reads too high, and
@@ -225,7 +224,7 @@ def measure_voice_rate(words_data, pause_afters, seg_durs=None):
 
 def calibration_paste_lines(measured):
     """Lines make-vo.py prints so an author has everything --plan needs, even
-    without vo-calibration.json on disk (grok-review2.md residual 1: a clean
+    without vo-calibration.json on disk (a clean
     `.build` -- e.g. a fresh checkout with only brand.yaml committed -- that
     pastes just `wpm:` silently loses leading_offset/per_line_overhead).
 
@@ -350,7 +349,7 @@ def scene_spans(raw_durations, speedup=1.0, crossfade=0.6, scene_plan=None,
             # the converted local_cut fell outside this scene's own raw
             # length -- typically an authored half_duration that no longer
             # fits once speedup pushes the scene's real on-screen length
-            # down (finding 3). Dropping the sub-boundary here is still
+            # down. Dropping the sub-boundary here is still
             # correct (a negative-length sub-span would be nonsensical), but
             # silently is not: this is exactly the kind of internal cut
             # Problem B exists to catch, so surface it as a warning the
@@ -390,7 +389,7 @@ def scene_ownership(spans, crossfade=0.6):
         left_shrink = 0.0 if (i == 0 or hard_left) else tolerance
         right_shrink = 0.0 if (i == n - 1 or hard_right) else tolerance
         dur = end - start
-        # A dropped-composite-cut warning (scene_spans(), finding 3) travels
+        # A dropped-composite-cut warning (scene_spans()) travels
         # in span meta, not computed here -- carry it through so the caller
         # (check-timing.py) only has to check one place. Degeneracy below can
         # co-occur with it; keep both instead of one clobbering the other.

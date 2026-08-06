@@ -119,7 +119,7 @@ def _check_scene_alignment(words):
                 # Not every scene normalized yet (e.g. --only) -- skip, but
                 # say so: a silent skip here hides the exact per-scene
                 # alignment check (Problem B) this whole function exists to
-                # run (finding 3).
+                # run.
                 print(f"  timing: scene alignment check skipped ({clip} not built yet)")
                 return
             durs.append(_probe_duration(clip))

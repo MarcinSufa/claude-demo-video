@@ -51,7 +51,7 @@ fi
 # build never writes one to the root (only videos/ and captions.srt get
 # copied out) -- so a root vo.mp3 is never stale. It used to share the
 # WARNING above, which meant anyone who kept it got a permanent false-positive
-# "stale" warning on every build (finding 4). Note its presence without
+# "stale" warning on every build. Note its presence without
 # calling it stale, so it stays visibly distinct from the real diagnostic
 # hazard (vo-words.json) above.
 if [ -f "$ROOT/vo.mp3" ]; then
