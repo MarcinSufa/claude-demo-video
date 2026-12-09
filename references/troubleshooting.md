@@ -161,12 +161,13 @@ Live browser tests skip with this missing-library reason until Chromium's depend
 
 ### Final video larger than 10 MB
 
-Re-encode with higher CRF (lower quality):
+`record-frame.mjs` already encodes at CRF 28 with 96k audio, which keeps on-screen text readable.
+For a smaller file, re-encode with a higher CRF and check that the text is still readable:
 ```bash
-ffmpeg -i videos/final-framed.mp4 -c:v libx264 -crf 24 -preset slower -c:a copy videos/final-small.mp4
+ffmpeg -i videos/final-framed.mp4 -c:v libx264 -crf 32 -preset slower -c:a copy videos/final-small.mp4
 ```
 
-CRF 18 = visually lossless, CRF 23 = default, CRF 28 = noticeably compressed.
+Halving the frame rate (`-r 15`) saves another 10 to 15% but makes crossfades less smooth.
 
 ## Still stuck?
 

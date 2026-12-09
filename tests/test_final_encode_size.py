@@ -27,6 +27,10 @@ class FinalEncodeSize(unittest.TestCase):
         self.assertEqual(ffmpeg_arg("-c:v"), "libx264")
         self.assertEqual(ffmpeg_arg("-movflags"), "+faststart")
 
+    def test_keeps_the_narration_as_aac(self):
+        self.assertIn("'-map', '1:a'", SCRIPT.read_text(encoding="utf-8"))
+        self.assertEqual(ffmpeg_arg("-c:a"), "aac")
+
 
 if __name__ == "__main__":
     unittest.main()
