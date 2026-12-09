@@ -52,8 +52,8 @@ const res = spawnSync('ffmpeg', [
   `[1:v]scale=${OVERLAY_W}:${OVERLAY_H}[scaled];` +
   `[0:v][scaled]overlay=x=${Math.round(OVERLAY_X)}:y=${Math.round(OVERLAY_Y)}:format=auto[v]`,
   '-map', '[v]', '-map', '1:a',
-  '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p',
-  '-c:a', 'aac', '-b:a', '192k',
+  '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-pix_fmt', 'yuv420p',
+  '-c:a', 'aac', '-b:a', '96k',
   '-movflags', '+faststart',
   '-shortest',
   FINAL,
