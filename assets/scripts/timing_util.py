@@ -143,8 +143,7 @@ def measure_voice_rate(words_data, pause_afters, seg_durs=None):
       additive, so estimate_vo_seconds's
       `words/wpm*60 + leading + pauses + overhead*n` reconstructs speech_end
       to within one segment's trailing pad, instead of double-counting the
-      padding that a speech_end-based wpm already absorbed (grok-review2.md
-      finding A). It is not exact: per_line_overhead is an AVERAGE across
+      padding that a speech_end-based wpm already absorbed. It is not exact: per_line_overhead is an AVERAGE across
       lines, but the last line's own trailing pad is the one term
       speech_end never includes (speech_end is last-WORD end, not segment
       end) and estimate_vo_seconds has no way to single that line out from
@@ -160,15 +159,15 @@ def measure_voice_rate(words_data, pause_afters, seg_durs=None):
 
     per_line_overhead is edge-tts's per-segment padding (silence baked into
     each segment mp3 before/after the spoken words, scaling with line count
-    rather than word count -- see fusion-timing.md D4), measured as
-    seg_dur_i - (line_end_i - line_start_i): the real segment length minus
-    that line's own word span. This is an INDEPENDENT measurement (seg_dur
-    comes from ffprobe on the actual mp3, not from the wpm fit above) -- unlike
-    the previous approach, which fit wpm so total speaking time equalled the
-    sum of line durations and then computed residuals against that same fit;
-    those residuals summed to zero by construction, so they measured nothing
-    (grok-review.md finding 3). Without `seg_durs`, nothing is measured and
-    per_line_overhead is reported as 0.0 (never a fabricated identity).
+    rather than word count), measured as seg_dur_i - (line_end_i - line_start_i):
+    the real segment length minus that line's own word span. This is an
+    INDEPENDENT measurement (seg_dur comes from ffprobe on the actual mp3, not
+    from the wpm fit above) -- unlike the previous approach, which fit wpm so
+    total speaking time equalled the sum of line durations and then computed
+    residuals against that same fit; those residuals summed to zero by
+    construction, so they measured nothing. Without `seg_durs`, nothing is
+    measured and per_line_overhead is reported as 0.0 (never a fabricated
+    identity).
 
     Returns a dict: wpm, per_line_overhead, total_words, leading_offset,
     internal_pauses, speech_end, line_count.
@@ -176,7 +175,7 @@ def measure_voice_rate(words_data, pause_afters, seg_durs=None):
     lines = list(words_data.get("lines") or [])
     # Count words the same way estimate_vo_seconds does -- str.split() on the
     # authored line text -- not len(ln["words"]), the raw edge-tts
-    # WordBoundary token count (finding 2). The two disagree on hyphenated
+    # WordBoundary token count. The two disagree on hyphenated
     # words and contractions (edge-tts emits separate tokens for "well-known"
     # and "can't"'s suffix), which inflates the WordBoundary count relative
     # to split(). A wpm fit against that inflated count reads too high, and
@@ -225,7 +224,7 @@ def measure_voice_rate(words_data, pause_afters, seg_durs=None):
 
 def calibration_paste_lines(measured):
     """Lines make-vo.py prints so an author has everything --plan needs, even
-    without vo-calibration.json on disk (grok-review2.md residual 1: a clean
+    without vo-calibration.json on disk (a clean
     `.build` -- e.g. a fresh checkout with only brand.yaml committed -- that
     pastes just `wpm:` silently loses leading_offset/per_line_overhead).
 
@@ -313,7 +312,7 @@ def scene_spans(raw_durations, speedup=1.0, crossfade=0.6, scene_plan=None,
     gets an EXTRA sub-span for its internal BEFORE->AFTER cut (see
     _composite_local_cut) -- without this, a check that only looks at
     inter-scene boundaries misses cuts that happen INSIDE a scene, which is
-    the actual defect this feature exists to catch (brief-timing.md Problem B).
+    the actual defect this feature exists to catch.
 
     Each span is a tuple (start, end, meta) where meta marks which of its
     edges are a hard cut rather than a blended crossfade transition (e.g. the
@@ -340,8 +339,7 @@ def scene_spans(raw_durations, speedup=1.0, crossfade=0.6, scene_plan=None,
             # not a naive unshifted cumulative sum -- every scene after the
             # first has already been pulled left by `i * crossfade` worth of
             # overlap with its predecessors, and the internal cut must move
-            # with it (see brief-timing.md Problem B / CON evidence sampling
-            # the real render frame-by-frame).
+            # with it.
             boundary = start + local_cut / speedup
             spans.append((start, boundary, {"hard_right": True}))
             spans.append((boundary, end, {"hard_left": True}))
@@ -351,10 +349,10 @@ def scene_spans(raw_durations, speedup=1.0, crossfade=0.6, scene_plan=None,
             # the converted local_cut fell outside this scene's own raw
             # length -- typically an authored half_duration that no longer
             # fits once speedup pushes the scene's real on-screen length
-            # down (finding 3). Dropping the sub-boundary here is still
+            # down. Dropping the sub-boundary here is still
             # correct (a negative-length sub-span would be nonsensical), but
             # silently is not: this is exactly the kind of internal cut
-            # Problem B exists to catch, so surface it as a warning the
+            # the alignment check exists to catch, so surface it as a warning the
             # caller can print (see scene_ownership()).
             spans.append((start, end, {"warning": (
                 f"warning: composite cut at scene {i + 1} ({start:.2f}-{end:.2f}s) "
@@ -391,7 +389,7 @@ def scene_ownership(spans, crossfade=0.6):
         left_shrink = 0.0 if (i == 0 or hard_left) else tolerance
         right_shrink = 0.0 if (i == n - 1 or hard_right) else tolerance
         dur = end - start
-        # A dropped-composite-cut warning (scene_spans(), finding 3) travels
+        # A dropped-composite-cut warning (scene_spans()) travels
         # in span meta, not computed here -- carry it through so the caller
         # (check-timing.py) only has to check one place. Degeneracy below can
         # co-occur with it; keep both instead of one clobbering the other.
@@ -435,7 +433,7 @@ def check_scene_alignment(lines, ownership, tolerance=None):
     A line is attributed to the window it STARTS in -- that is the scene the
     narration is "about" -- and any part of the line still playing past that
     window's end (or before its start) is the overrun. This reproduces the
-    real CON-9725 incident exactly: a bug-description line starting on BEFORE
+    reference incident exactly: a bug-description line starting on BEFORE
     footage that bleeds into AFTER footage past the 21.4s cut is flagged with
     overrun 2.2 (line ends at 23.6s), while a tuned line landing within
     tolerance of the cut is not flagged.

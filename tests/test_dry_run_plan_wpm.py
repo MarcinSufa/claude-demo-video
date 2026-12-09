@@ -1,4 +1,4 @@
-"""Tests for dry-run-plan.resolve_wpm (fusion-timing.md Decision/A)."""
+"""Tests for dry-run-plan.resolve_wpm."""
 import importlib.util
 import json
 import os
@@ -56,7 +56,7 @@ class TestResolveWpm(unittest.TestCase):
     def test_cache_miss_on_different_rate_falls_back(self):
         # No cache entry for THIS exact voice/rate -> same "no cache entry"
         # path as a fresh checkout: leading_offset must still fall back to
-        # voice.leading_silence (default 0.2), never a bare 0.0 (finding 1).
+        # voice.leading_silence (default 0.2), never a bare 0.0.
         self._write_cache({"en-GB-RyanNeural|-5%": {"wpm": 168.4}})
         cfg = {"voice": {"voice_id": "en-GB-RyanNeural", "rate": "+0%"}}
         wpm, lead, overhead, source = drp.resolve_wpm(cfg)
@@ -65,7 +65,7 @@ class TestResolveWpm(unittest.TestCase):
         self.assertIn("uncalibrated", source.lower())
 
     def test_no_cache_file_falls_back_uncalibrated(self):
-        # CRITICAL (finding 1): the common case -- fresh checkout, no
+        # CRITICAL: the common case -- fresh checkout, no
         # .build/vo-calibration.json -- must still carry the configured
         # leading_silence into the uncalibrated-115-wpm fallback, not
         # discard it as 0.0.
@@ -94,7 +94,7 @@ class TestResolveWpm(unittest.TestCase):
         self.assertIn("uncalibrated", source.lower())
 
     def test_cached_wpm_invalid_still_carries_that_entrys_leading_offset(self):
-        # CRITICAL (finding 1): a cache entry exists for this voice/rate but
+        # CRITICAL: a cache entry exists for this voice/rate but
         # its wpm is unusable -- the entry's OWN measured leading_offset/
         # per_line_overhead must still come through, not get discarded.
         self._write_cache({"en-US-AndrewNeural|+0%": {
@@ -106,7 +106,7 @@ class TestResolveWpm(unittest.TestCase):
         self.assertIn("uncalibrated", source.lower())
 
     def test_explicit_wpm_invalid_still_falls_back_to_leading_silence(self):
-        # CRITICAL (finding 1): an unusable explicit voice.wpm must not
+        # CRITICAL: an unusable explicit voice.wpm must not
         # discard the configured leading_silence either.
         wpm, lead, overhead, source = drp.resolve_wpm(
             {"voice": {"wpm": -5, "leading_silence": 0.4}})
@@ -116,7 +116,7 @@ class TestResolveWpm(unittest.TestCase):
         self.assertIn("uncalibrated", source.lower())
 
     def test_explicit_wpm_still_applies_cached_leading_offset(self):
-        # MAJOR finding 4 (grok-review.md #4): pinning the measured wpm into
+        # MAJOR: pinning the measured wpm into
         # brand.yaml (our own recommended workflow) must not make the
         # estimate WORSE than leaving the cache alone. The explicit path used
         # to force leading_offset/per_line_overhead to 0.0 even when a cache
@@ -132,7 +132,7 @@ class TestResolveWpm(unittest.TestCase):
     def test_explicit_wpm_with_no_cache_entry_falls_back_to_leading_silence(self):
         # No cache entry for this voice/rate -> nothing measured to carry
         # over, but voice.leading_silence is a real documented brand.yaml
-        # key (round-1 finding 4 / round-2 gap): a fresh checkout with no
+        # key: a fresh checkout with no
         # .build/vo-calibration.json must not silently report 0.0s of
         # leading offset when the author already told us it's 0.2s.
         wpm, lead, overhead, source = drp.resolve_wpm(
@@ -151,7 +151,7 @@ class TestResolveWpm(unittest.TestCase):
         self.assertEqual(overhead, 0.0)
 
     def test_cache_wpm_null_falls_back_uncalibrated(self):
-        # MINOR finding 6 (grok-review.md #6): a cached {"wpm": null} must not
+        # MINOR: a cached {"wpm": null} must not
         # crash --plan on float(None).
         self._write_cache({"en-US-AndrewNeural|+0%": {"wpm": None}})
         wpm, _, _, source = drp.resolve_wpm({"voice": {}})
@@ -159,7 +159,7 @@ class TestResolveWpm(unittest.TestCase):
         self.assertIn("uncalibrated", source.lower())
 
     def test_cache_wpm_zero_falls_back_uncalibrated(self):
-        # MINOR finding 6: a cached wpm of 0 must not reach estimate_vo_seconds
+        # MINOR: a cached wpm of 0 must not reach estimate_vo_seconds
         # (ZeroDivisionError there) -- validate and fall back here instead.
         self._write_cache({"en-US-AndrewNeural|+0%": {"wpm": 0}})
         wpm, _, _, source = drp.resolve_wpm({"voice": {}})
@@ -173,8 +173,8 @@ class TestResolveWpm(unittest.TestCase):
         self.assertIn("uncalibrated", source.lower())
 
     def test_explicit_wpm_zero_falls_back_uncalibrated(self):
-        # residual 2 (grok-review2.md C2): same crash class as the cached-
-        # zero bug (finding 6) -- an explicit voice.wpm: 0 in brand.yaml must
+        # Same crash class as the cached-
+        # zero bug -- an explicit voice.wpm: 0 in brand.yaml must
         # not reach estimate_vo_seconds (ZeroDivisionError there).
         wpm, _, _, source = drp.resolve_wpm({"voice": {"wpm": 0}})
         self.assertEqual(wpm, 115.0)
