@@ -277,7 +277,7 @@ class CheckSceneAlignment(unittest.TestCase):
 
 
 class MeasureVoiceRateTokenization(unittest.TestCase):
-    """Pins the finding-2 tokenizer mismatch: measure_voice_rate used to count
+    """Pins a tokenizer mismatch: measure_voice_rate used to count
     words as len(ln["words"]) (edge-tts WordBoundary tokens), while
     estimate_vo_seconds counts len(text.split()). Hyphenated words and
     contractions tokenize differently under the two rules -- edge-tts emits
@@ -338,7 +338,7 @@ class MeasureVoiceRateTokenization(unittest.TestCase):
 
 
 class MeasureVoiceRate(unittest.TestCase):
-    def test_matches_the_briefs_measured_rate(self):
+    def test_matches_a_measured_reference_rate(self):
         # 100 words, 7.8s internal pauses, 1.2s leading offset, 43.9s speech-end
         # -> effective rate ~172 wpm.
         text = " ".join(["x"] * 100)

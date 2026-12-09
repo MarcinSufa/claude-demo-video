@@ -77,8 +77,8 @@ def main(argv):
 
 
 def _check_scene_alignment(words):
-    """Warn-only per-scene VO alignment. Never allowed to fail the
-    build the truncation gate above would have passed -- any error here just
+    """Warn-only per-scene VO alignment. Never allowed to fail a
+    build that the truncation gate above would have passed -- any error here just
     prints a warning and moves on.
 
     Needs scene-plan.json (the resolved scene sequence) and config.json (for
