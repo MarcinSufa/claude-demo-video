@@ -143,6 +143,17 @@ SAMPLES=$("$PY" -c "d=float('${DUR:-0}');print(' '.join(f'{d*f:.2f}' for f in (0
 nonblank "$OUT" $SAMPLES || fail "render looks blank (no colourful frame across the video)"
 echo "   full build OK ($OUT, ${DUR}s)"
 
+# The delivered film is a separate encode (record-frame.mjs): it must keep H.264,
+# the AAC narration and the full length of the captioned film, and not be blank.
+FRAMED="videos/final-framed.mp4"
+[ -f "$FRAMED" ] || fail "no $FRAMED produced"
+[ "$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$FRAMED")" = "h264" ] || fail "$FRAMED video is not H.264"
+[ "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$FRAMED")" = "aac" ] || fail "$FRAMED has no AAC narration track"
+FDUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$FRAMED" 2>/dev/null)
+"$PY" -c "import sys; sys.exit(0 if abs(float('${FDUR:-0}') - float('${DUR:-0}')) < 0.3 else 1)" || fail "$FRAMED is ${FDUR}s, captioned film is ${DUR}s"
+nonblank "$FRAMED" $SAMPLES || fail "$FRAMED looks blank"
+echo "   framed film OK ($FRAMED, ${FDUR}s, $(( $(wc -c < "$FRAMED") / 1024 )) KB)"
+
 # Diorama tier: the diorama scene clip must be a non-blank 1920x1080 canvas+camera
 # render with the mascot composited on it (the one path the mascot:null isolation
 # tests can't reach). Locate it from the plan — sequence dict-items get c<N> ids.

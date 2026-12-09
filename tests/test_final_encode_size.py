@@ -17,11 +17,11 @@ def ffmpeg_arg(name):
 
 
 class FinalEncodeSize(unittest.TestCase):
-    def test_video_uses_crf_28_or_higher(self):
-        self.assertGreaterEqual(int(ffmpeg_arg("-crf")), 28)
+    def test_video_uses_the_measured_crf_28(self):
+        self.assertEqual(ffmpeg_arg("-crf"), "28")
 
-    def test_audio_bitrate_is_at_most_96k(self):
-        self.assertLessEqual(int(ffmpeg_arg("-b:a").rstrip("k")), 96)
+    def test_audio_uses_the_measured_96k(self):
+        self.assertEqual(ffmpeg_arg("-b:a"), "96k")
 
     def test_stays_h264_mp4_for_jira_and_slack_playback(self):
         self.assertEqual(ffmpeg_arg("-c:v"), "libx264")
