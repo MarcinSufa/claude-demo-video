@@ -17,7 +17,7 @@ import sys
 import timing_util
 
 # A stale vo-words.json loaded here reads as a correct-looking analysis of the
-# WRONG data (Problem C: an old root-level vo-words.json from a different
+# WRONG data (a stale file: an old root-level vo-words.json from a different
 # project). Gap beyond which "words is older than this video" stops being
 # normal pipeline ordering (make-vo runs long before assemble) and starts
 # looking like a leftover artifact from an earlier session.
@@ -77,7 +77,7 @@ def main(argv):
 
 
 def _check_scene_alignment(words):
-    """Warn-only per-scene VO alignment (Problem B). Never allowed to fail the
+    """Warn-only per-scene VO alignment. Never allowed to fail the
     build the truncation gate above would have passed -- any error here just
     prints a warning and moves on.
 
@@ -94,8 +94,8 @@ def _check_scene_alignment(words):
     `cut_at`/`half_duration` in scene-plan.json is still authored in
     PRE-speedup seconds, so it needs the REAL project speedup to land in the
     same (post-speedup) units as the probed durations -- passed separately as
-    composite_speedup. Mixing the two without this conversion was a FATAL bug
-    At the default speedup 1.2 it misplaced the internal cut by ~2.3s, and
+    composite_speedup. Mixing the two without this conversion was a FATAL bug:
+    at the default speedup 1.2 it misplaced the internal cut by ~2.3s, and
     past speedup 2.0 it dropped the sub-boundary entirely.
     """
     try:
@@ -118,7 +118,7 @@ def _check_scene_alignment(words):
             if not os.path.exists(clip):
                 # Not every scene normalized yet (e.g. --only) -- skip, but
                 # say so: a silent skip here hides the exact per-scene
-                # alignment check (Problem B) this whole function exists to
+                # alignment check this whole function exists to
                 # run.
                 print(f"  timing: scene alignment check skipped ({clip} not built yet)")
                 return

@@ -352,7 +352,7 @@ def scene_spans(raw_durations, speedup=1.0, crossfade=0.6, scene_plan=None,
             # down. Dropping the sub-boundary here is still
             # correct (a negative-length sub-span would be nonsensical), but
             # silently is not: this is exactly the kind of internal cut
-            # Problem B exists to catch, so surface it as a warning the
+            # the alignment check exists to catch, so surface it as a warning the
             # caller can print (see scene_ownership()).
             spans.append((start, end, {"warning": (
                 f"warning: composite cut at scene {i + 1} ({start:.2f}-{end:.2f}s) "
