@@ -95,7 +95,7 @@ Tests for the dry-run note. Commit: `docs(mascot): keyframe choreography docs + 
 
 ### Task 5: Re-choreograph + rebuild the Fractal video
 
-In `c:\Users\sufam\IdeaProjects\orchestrator-core\demo-video`: sync the updated scripts + new octopus into the project (scripts/ copy, regenerate mascot.json with the same brand remap on the v2 art), add keyframes per scene matched to the VO beats (hero: enter→idle→point at the wordmark; board: type→point at the develop column (bottom-left)→celebrate near "merged"; worker-reviewer: type→panic on findings→walk to bottom-left→celebrate on APPROVED), rebuild, verify frames at the choreography beats, deliver the video.
+In `<project>/demo-video`: sync the updated scripts + new octopus into the project (scripts/ copy, regenerate mascot.json with the same brand remap on the v2 art), add keyframes per scene matched to the VO beats (hero: enter→idle→point at the wordmark; board: type→point at the develop column (bottom-left)→celebrate near "merged"; worker-reviewer: type→panic on findings→walk to bottom-left→celebrate on APPROVED), rebuild, verify frames at the choreography beats, deliver the video.
 
 ---
 
