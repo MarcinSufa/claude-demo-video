@@ -84,7 +84,7 @@ def mascot_stub(mascot_cfg, entry, scene_override):
         enabled = False  # off by default on endcards (spec)
     if "enabled" in ov:
         enabled = bool(ov["enabled"])
-    if entry.get("type") == "diorama":
+    if entry.get("type") in ("diorama", "blender"):
         enabled = False  # diorama composites its mascot on the canvas (window-relative
         #                  keyframes) inside make-diorama — never the corner overlay phase
     stub = {
@@ -267,6 +267,10 @@ def custom_arc(custom_scenes, start_index=0, ctx=None):
             entry["mascot"] = {"keyframes": kf} if kf else None
             if any(w.get("chrome") for w in entry["windows"]):   # chrome bar colours, in the
                 entry["chrome_style"] = (ctx or {}).get("chrome_style", {})  # cached entry
+        elif t == "blender":
+            entry["script"] = os.path.abspath(resolve_source(sc["script"])).replace("\\", "/")
+            entry["samples"] = int(sc.get("samples", 48))
+            entry["pct"] = int(sc.get("pct", 100))
         else:
             sys.exit(f"Unknown custom scene type: {t}")
         # P0-3: optional explicit duration — build-scenes.sh normalizes the clip to

@@ -217,5 +217,5 @@ it's current). **Migration:** projects scaffolded before this guard existed lack
 - **Vendored copies drift.** Each project keeps a copy of the scripts in `demo-video/scripts/`;
   `build.sh` warns when that set is inconsistent (`DEMO_STRICT_SCRIPTS=1` makes it fatal).
   A copy without `scripts/VERSION` predates the guard and skips the check silently:
-  re-copy **all** of `assets/scripts/*` (and `assets/music/`) after every skill update.
+  re-copy **all** of `assets/scripts/*` (and `assets/music/`, `assets/blender/`) after every skill update.
   Details: *Vendored scripts* above.
