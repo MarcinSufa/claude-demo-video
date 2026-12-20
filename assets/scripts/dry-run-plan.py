@@ -19,11 +19,6 @@ PLAN = os.environ.get("DEMO_PLAN", "scene-plan.json")
 
 CALIBRATION_CACHE = "vo-calibration.json"
 
-# Built-in scene types whose clip length is fixed by their recorder, so --plan can
-# predict the video without a `duration:` on them. endcards: record-endcards.mjs
-# records DURATION_MS = 15000.
-KNOWN_DURATIONS = {"endcards": 15.0}
-
 
 def scene_duration(entry):
     """(seconds or None, is_default): the pinned `duration:`, else the recorder's
@@ -31,7 +26,7 @@ def scene_duration(entry):
     dur = entry.get("duration")
     if dur is not None:
         return float(dur), False
-    known = KNOWN_DURATIONS.get(entry.get("type"))
+    known = timing_util.KNOWN_DURATIONS.get(entry.get("type"))
     if known is not None:
         return known, True
     return None, False

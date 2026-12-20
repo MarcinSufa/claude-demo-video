@@ -5,6 +5,10 @@ Pure functions only -- no ffmpeg, no TTS, no I/O -- so they stay unit-testable.
 """
 import hashlib
 
+# Built-in scene types whose clip length is fixed by their recorder. endcards:
+# record-endcards.mjs records DURATION_MS = 15000.
+KNOWN_DURATIONS = {"endcards": 15.0}
+
 
 def voiceover_sha(voiceover):
     """Fingerprint of the narration text alone, stored in vo-words.json so a
