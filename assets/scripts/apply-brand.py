@@ -15,6 +15,8 @@ import re
 import shutil
 import sys
 
+import say_plan
+
 try:
     import yaml
 except ImportError:
@@ -98,8 +100,12 @@ def _coerce_mascot(m):
     return {}
 
 
+def _has_say(items):
+    return any(isinstance(item, dict) and item.get("say") is not None for item in items or [])
+
+
 def runtime_config(brand, subs, mem):
-    return {
+    cfg = {
         "subs": subs,
         "voiceover": brand.get("voiceover", []),
         "voice": brand.get("voice", {}),
@@ -112,6 +118,30 @@ def runtime_config(brand, subs, mem):
         "auth": brand.get("auth", {}),
         "mascot": _coerce_mascot(brand.get("mascot", {})),
     }
+    scenes = cfg["scenes"]
+    if _has_say(scenes.get("custom_scenes")):
+        sys.exit("brand.yaml: say: works only under scenes.sequence, move the scenes there")
+    items = scenes.get("sequence") or []
+    if not _has_say(items):
+        return cfg
+    refusals = (
+        (brand.get("voiceover"), "a top-level voiceover: list (the say: lines are the narration)"),
+        (scenes.get("autofit") is True, "scenes.autofit: true (every scene is fitted to its voice)"),
+        (float(scenes.get("speedup", 1.0)) != 1.0, "a scenes.speedup other than 1.0 (every scene is fitted to its voice)"),
+        (cfg["mascot"].get("enabled", bool(cfg["mascot"])), "an enabled mascot"),
+    )
+    for refused, what in refusals:
+        if refused:
+            sys.exit(f"brand.yaml: a film with say: lines must not have {what}")
+    try:
+        cfg["voiceover"] = say_plan.voiceover_from_scenes(
+            items, float(subs.get("crossfade", "0.6")), float(cfg["voice"].get("leading_silence", 0.2)))
+    except ValueError as e:
+        sys.exit(f"brand.yaml: {e}")
+    cfg["director"] = True
+    cfg["subs"] = dict(subs, speedup="1.0")
+    cfg["scenes"] = dict(scenes, speedup=1.0)
+    return cfg
 
 
 def deep_get(d, path, default=None):

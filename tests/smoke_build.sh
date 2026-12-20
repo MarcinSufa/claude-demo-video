@@ -118,6 +118,32 @@ fi
 grep -q "html_mockup" "$TMP/plan.log" || { cat "$TMP/plan.log"; fail "--plan did not resolve scenes"; }
 echo "   plan OK"
 
+# Director film: every scene carries its own say: line, so --plan fits the scene
+# lengths to the estimated voice and must predict a length.
+DIRECTOR="$TMP/director"; mkdir -p "$DIRECTOR"
+cp -r "$PROJ"/{scripts,templates,mockups,package.json} "$DIRECTOR/"
+cat > "$DIRECTOR/brand.yaml" <<'Y'
+project: { name: "Smoke", url: "smoke.test", version_tag: "v0" }
+palette: { bg: "#0a0705", fg: "#dcd7cf", accent: "#dbaf71", rule: "#29231f", end_card_bg: "#1e1714" }
+logo: { wordmark_italic: "Smo", wordmark_roman: "ke" }
+typography: { display: "Newsreader", body: "Inter", mono: "JetBrains Mono" }
+voice: { provider: "edge-tts", voice_id: "en-US-AndrewNeural" }
+music: { mode: "none" }
+backdrop: { type: "color", color: "#0a0705" }
+scenes:
+  sequence:
+    - { type: html_mockup, source: "mockups/a.html", say: "Smoke test scene one, with a spoken line." }
+    - { type: html_mockup, source: "mockups/b.html", duration: 2.5 }
+    - { type: html_mockup, source: "mockups/a.html", say: ["A second scene speaks twice.", "This is its last line."] }
+end_cards: { tagline: "Smoke.", spec_line: "a - b - c", url_pill: "smoke.test" }
+Y
+if ! (cd "$DIRECTOR" && bash scripts/build.sh --plan) > "$TMP/plan-director.log" 2>&1; then
+  cat "$TMP/plan-director.log"; fail "director --plan exited non-zero"
+fi
+grep -q "fit: estimated" "$TMP/plan-director.log" || { cat "$TMP/plan-director.log"; fail "director --plan did not fit the scenes"; }
+grep -q "Predicted video length: *~" "$TMP/plan-director.log" || { cat "$TMP/plan-director.log"; fail "director --plan predicted no length"; }
+echo "   director plan OK"
+
 NM="${DEMO_SMOKE_NODE_MODULES:-}"
 [ -z "$NM" ] && [ -d "$SKILL/node_modules/playwright" ] && NM="$SKILL/node_modules"
 if ! have node || ! "$PY" -c "import edge_tts" 2>/dev/null || [ -z "$NM" ] || [ ! -d "$NM/playwright" ]; then

@@ -11,6 +11,7 @@ import json
 import os
 import sys
 
+import say_plan
 import timing_util
 
 CONFIG = os.environ.get("DEMO_CONFIG", "config.json")
@@ -21,11 +22,12 @@ CALIBRATION_CACHE = "vo-calibration.json"
 
 
 def scene_duration(entry):
-    """(seconds or None, is_default): the pinned `duration:`, else the recorder's
-    known length for that scene type, else None (indeterminate)."""
-    dur = entry.get("duration")
-    if dur is not None:
-        return float(dur), False
+    """(seconds or None, is_default): the pinned `duration:`, else the length
+    fitted to the voice, else the recorder's known length for that scene type,
+    else None (indeterminate)."""
+    for key in ("duration", "fit_duration"):
+        if entry.get(key) is not None:
+            return float(entry[key]), False
     known = timing_util.KNOWN_DURATIONS.get(entry.get("type"))
     if known is not None:
         return known, True
@@ -130,20 +132,51 @@ def resolve_wpm(cfg):
     return 115.0, cached_leading, cached_overhead, "uncalibrated default (115 wpm)"
 
 
-def measured_vo(cfg, path="vo-words.json"):
-    """(speech_end_seconds, source) from a vo-words.json that matches the
-    current voiceover, else None so the caller falls back to the estimate.
-
-    A file written by make-vo.py carries script_sha; older files are trusted
-    only when their line count matches the voiceover."""
+def load_words(path="vo-words.json"):
+    """vo-words.json data, or None when it is missing or unreadable."""
     if not os.path.exists(path):
         return None
     try:
         with open(path, encoding="utf-8") as f:
-            data = json.load(f)
+            return json.load(f)
     except (OSError, ValueError):
         return None
+
+
+def director_lengths(cfg, plan, words=None, wpm=115, leading_offset=0.2, per_line_overhead=0.0):
+    """(scene lengths, "measured" | "estimated") of a director film, fitted to
+    the voice file when it matches this script, else to the word-count
+    estimate. Sets each plan entry's fit_duration. Raises ValueError on a fit
+    error."""
+    items = cfg["scenes"]["sequence"]
+    crossfade = float(cfg.get("subs", {}).get("crossfade", "0.6"))
+    lines = say_plan.measured_lines(cfg, words)
+    source = "measured"
+    if lines is None:
+        lines = say_plan.estimate_lines(cfg["voiceover"], wpm, leading_offset, per_line_overhead)
+        source = "estimated"
+    lengths = say_plan.fit(lines, say_plan.scene_specs(items, crossfade), crossfade)
+    for entry, length in zip(plan, lengths):
+        entry["fit_duration"] = length
+    return lengths, source
+
+
+def measured_vo(cfg, path="vo-words.json"):
+    """(speech_end_seconds, source) from a vo-words.json that matches the
+    current voiceover, else None so the caller falls back to the estimate.
+
+    A director film's file must pass say_plan.measured_lines. Otherwise a file
+    written by make-vo.py carries script_sha; older files are trusted only
+    when their line count matches the voiceover."""
+    data = load_words(path)
+    if data is None:
+        return None
     voiceover = cfg.get("voiceover", [])
+    if cfg.get("director"):
+        lines = say_plan.measured_lines(cfg, data)
+        if lines is None:
+            return None
+        return timing_util.speech_end_seconds(data), f"measured from {path} ({len(lines)} lines)"
     lines = data.get("lines") or []
     sha = data.get("script_sha")
     if sha:
@@ -193,9 +226,20 @@ def main():
     else:
         vo_source = "estimated from word count, no TTS"
     n = len(plan)
+    fit_note = None
+    if cfg.get("director"):
+        try:
+            _, fit_source = director_lengths(cfg, plan, load_words(), wpm, leading_offset, per_line_overhead)
+        except ValueError as e:
+            print(f"\n  fit: {e}\n")
+            return 1
+        fit_note = "fit: measured" if fit_source == "measured" else "fit: estimated, no matching voice file"
 
     print(f"\n  Dry run -- {n} scenes, speedup {speedup}x, crossfade {crossfade}s, "
-          f"~{wpm:.0f} wpm ({wpm_source})\n")
+          f"~{wpm:.0f} wpm ({wpm_source})")
+    if fit_note:
+        print(f"  {fit_note}")
+    print()
     print(f"  {'scene':<22} {'type':<16} {'raw dur':>9} {'~final':>9}")
     print(f"  {'-'*22} {'-'*16} {'-'*9} {'-'*9}")
 
