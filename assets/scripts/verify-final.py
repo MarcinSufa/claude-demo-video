@@ -6,8 +6,9 @@ Checks, each named in the output:
   duration   the output matches the rough cut within 0.5 s
   audio      an audio stream exists, and the last 3 s are not silent when the
              narration (vo-words.json) ends inside them
-  flash      no frame brighter than --threshold (signalstats YAVG, default 120) that is
-             also --margin (default 60) above the file's median brightness
+  flash      no run shorter than 1 s of frames brighter than --threshold (signalstats
+             YAVG, default 120) and --margin (default 60) above the file's median
+             brightness; longer bright runs are content (a light-themed recording)
   captions   captions.srt cues printed next to the scene table, for eyeballing
 Exit 1 with the failing check named.
 """
@@ -23,6 +24,7 @@ import timing_util
 
 DURATION_TOLERANCE_S = 0.5
 FLASH_MARGIN = 60.0
+FLASH_MAX_S = 1.0
 TAIL_S = 3.0
 SILENCE_DB = -50.0
 
@@ -52,10 +54,16 @@ def flash_problem(series, threshold, margin=FLASH_MARGIN):
     if not series:
         return None
     median = statistics.median(value for _, value in series)
-    for t, value in series:
-        if value > threshold and value > median + margin:
-            return (f"white flash: frame at {t:.1f}s has YAVG {value:.0f} "
+    run = []
+    for t, value in series + [(None, None)]:
+        if value is not None and value > threshold and value > median + margin:
+            run.append((t, value))
+            continue
+        if run and run[-1][0] - run[0][0] < FLASH_MAX_S:
+            t0, peak = run[0][0], max(v for _, v in run)
+            return (f"white flash: frame at {t0:.1f}s has YAVG {peak:.0f} "
                     f"(threshold {threshold:g}, file median {median:.0f} + margin {margin:g})")
+        run = []
     return None
 
 

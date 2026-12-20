@@ -46,6 +46,30 @@ class PureChecks(unittest.TestCase):
         self.assertIsNotNone(vf.flash_problem(dark, 120))
         self.assertIsNone(vf.flash_problem([], 120))
 
+    @staticmethod
+    def _dark_with_bright(start, end, length=10.0, fps=25):
+        return [(i / fps, 200.0 if start <= i / fps < end else 20.0)
+                for i in range(int(length * fps))]
+
+    def test_short_bright_spike_in_dark_film_is_a_flash(self):
+        msg = vf.flash_problem(self._dark_with_bright(4.0, 4.1), 120)
+        self.assertIn("white flash", msg)
+        self.assertIn("4.0", msg)
+
+    def test_sustained_bright_scene_in_dark_film_is_content(self):
+        self.assertIsNone(vf.flash_problem(self._dark_with_bright(3.0, 6.0), 120))
+
+    def test_bright_run_at_either_end_of_the_film(self):
+        self.assertIsNone(vf.flash_problem(self._dark_with_bright(7.0, 10.0), 120))
+        self.assertIsNone(vf.flash_problem(self._dark_with_bright(0.0, 3.0), 120))
+        self.assertIn("9.9", vf.flash_problem(self._dark_with_bright(9.9, 10.0), 120))
+        self.assertIn("0.0", vf.flash_problem(self._dark_with_bright(0.0, 0.1), 120))
+
+    def test_sustained_scene_does_not_hide_a_later_flash(self):
+        series = self._dark_with_bright(1.0, 4.0)
+        series[200] = (8.0, 240.0)
+        self.assertIn("8.0", vf.flash_problem(series, 120))
+
     def test_audio_problem(self):
         self.assertIn("audio", vf.audio_problem(has_audio=False, tail_db=None, narration_in_tail=False))
         self.assertIsNone(vf.audio_problem(True, tail_db=-60.0, narration_in_tail=False))
