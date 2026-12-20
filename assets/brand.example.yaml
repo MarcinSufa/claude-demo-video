@@ -218,6 +218,14 @@ scenes:
   #         - { at: 0,  emotion: idle,      at_window: worker,   anchor: top }
   #         - { at: 5,  emotion: point,     at_window: reviewer, anchor: beside }   # hops worker -> reviewer (auto walk)
   #         - { at: 10, emotion: celebrate, at_window: reviewer, anchor: top }
+  #
+  # card: an html_mockup filled from a template in your palette and fonts (no HTML to write).
+  #   card: replaces source:. Cards: title { title, subtitle }, problem { title, label, body,
+  #   meta: [up to 4] }, metric { before: { value, caption }, after: { value, caption }, label },
+  #   evidence { image (path from this folder), caption, zoom: { x: 0..1, y: 0..1, scale: 1..4 } },
+  #   cta { title, command, url }. Unknown or missing fields stop the build.
+  #   - { type: html_mockup, card: metric, duration: 4,
+  #       fields: { label: "Trucks per order", before: { value: "2", caption: "trucks" }, after: { value: "1", caption: "truck" } } }
   custom_scenes:
     - type: browser_capture
       url: "http://localhost:3000/dashboard"   # real app, or https://yoursite.com

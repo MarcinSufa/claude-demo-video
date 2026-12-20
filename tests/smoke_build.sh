@@ -138,6 +138,8 @@ scenes:
     - { type: screen_recording, source: "footage/flow.mp4", say: "A recorded flow, fitted to its line." }
     - { type: html_mockup, source: "mockups/b.html", duration: 2.5 }
     - { type: html_mockup, source: "mockups/a.html", say: ["A second scene speaks twice.", "This is its last line."] }
+    - { type: html_mockup, card: metric, say: "A card from fields, in the brand colours.",
+        fields: { before: { value: "2", caption: "steps" }, after: { value: "1", caption: "step" } } }
 end_cards: { tagline: "Smoke.", spec_line: "a - b - c", url_pill: "smoke.test" }
 Y
 if ! (cd "$DIRECTOR" && bash scripts/build.sh --plan) > "$TMP/plan-director.log" 2>&1; then
@@ -145,7 +147,8 @@ if ! (cd "$DIRECTOR" && bash scripts/build.sh --plan) > "$TMP/plan-director.log"
 fi
 grep -q "fit: estimated" "$TMP/plan-director.log" || { cat "$TMP/plan-director.log"; fail "director --plan did not fit the scenes"; }
 grep -q "Predicted video length: *~" "$TMP/plan-director.log" || { cat "$TMP/plan-director.log"; fail "director --plan predicted no length"; }
-echo "   director plan OK"
+grep -q "steps" "$DIRECTOR/.build/card-5.html" 2>/dev/null || fail "director --plan did not render the card scene to .build/card-5.html"
+echo "   director plan OK (card scene rendered)"
 
 NM="${DEMO_SMOKE_NODE_MODULES:-}"
 [ -z "$NM" ] && [ -d "$SKILL/node_modules/playwright" ] && NM="$SKILL/node_modules"

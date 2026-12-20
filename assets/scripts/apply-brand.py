@@ -15,6 +15,7 @@ import re
 import shutil
 import sys
 
+import cards
 import say_plan
 
 try:
@@ -104,6 +105,39 @@ def _has_say(items):
     return any(isinstance(item, dict) and item.get("say") is not None for item in items or [])
 
 
+def card_list(scenes):
+    """The scene list plan-scenes.py will build, by its key: sequence wins, then custom_scenes."""
+    if scenes.get("sequence"):
+        return "sequence"
+    if scenes.get("arc") == "custom" and scenes.get("custom_scenes"):
+        return "custom_scenes"
+    return None
+
+
+def card_scenes(scenes):
+    key = card_list(scenes)
+    items = scenes[key] if key else []
+    return [(n, item) for n, item in enumerate(items, 1) if isinstance(item, dict) and "card" in item]
+
+
+def compile_cards(scenes):
+    """Point each card scene at its rendered .build/card-<N>.html (written by main)."""
+    found = card_scenes(scenes)
+    if not found:
+        return scenes
+    key = card_list(scenes)
+    items = list(scenes[key])
+    for n, item in found:
+        if item.get("type") != "html_mockup":
+            sys.exit(f"brand.yaml: scene {n}: card: works only on a type: html_mockup scene")
+        if "source" in item:
+            sys.exit(f"brand.yaml: scene {n}: give card: or source:, not both")
+        compiled = {k: v for k, v in item.items() if k not in ("card", "fields")}
+        compiled["source"] = f"card-{n}.html"
+        items[n - 1] = compiled
+    return dict(scenes, **{key: items})
+
+
 def runtime_config(brand, subs, mem):
     cfg = {
         "subs": subs,
@@ -118,7 +152,7 @@ def runtime_config(brand, subs, mem):
         "auth": brand.get("auth", {}),
         "mascot": _coerce_mascot(brand.get("mascot", {})),
     }
-    scenes = cfg["scenes"]
+    scenes = cfg["scenes"] = compile_cards(cfg["scenes"])
     if _has_say(scenes.get("custom_scenes")):
         sys.exit("brand.yaml: say: works only under scenes.sequence, move the scenes there")
     items = scenes.get("sequence") or []
@@ -162,7 +196,7 @@ def build_substitutions(brand):
     voice = brand.get("voice", {})
     backdrop = brand.get("backdrop", {})
     scenes = brand.get("scenes", {})
-    cards = brand.get("end_cards", {})
+    end_cards = brand.get("end_cards", {})
 
     # Default palette: the dark warm "Vellum" theme the skill ships with
     pal_defaults = {
@@ -236,9 +270,9 @@ def build_substitutions(brand):
         "speedup": str(scenes.get("speedup", 1.20)),
         "crossfade": str(scenes.get("crossfade_seconds", 0.6)),
         # end cards
-        "tagline": cards.get("tagline", "Memory that compounds."),
-        "spec_line_dotted": cards.get("spec_line", "encrypted · multi-agent · mcp-native"),
-        "url_pill": cards.get("url_pill", url),
+        "tagline": end_cards.get("tagline", "Memory that compounds."),
+        "spec_line_dotted": end_cards.get("spec_line", "encrypted · multi-agent · mcp-native"),
+        "url_pill": end_cards.get("url_pill", url),
     }
 
     # spec_line_html: split on middot, rejoin with styled dot spans
@@ -264,21 +298,6 @@ def build_substitutions(brand):
     return subs, mem
 
 
-def render(text, subs):
-    """Replace {{key}} with subs[key]. Unknown placeholders left as-is (with warning)."""
-    missing = set()
-
-    def repl(m):
-        key = m.group(1).strip()
-        if key in subs:
-            return str(subs[key])
-        missing.add(key)
-        return m.group(0)
-
-    out = re.sub(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}", repl, text)
-    return out, missing
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--brand", default="brand.yaml")
@@ -299,13 +318,15 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     rendered = []
     all_missing = set()
-    for root, _dirs, files in os.walk(args.templates):
+    for root, dirs, files in os.walk(args.templates):
+        if root == args.templates and "cards" in dirs:
+            dirs.remove("cards")   # card templates render per scene, below
         for fn in files:
             src = os.path.join(root, fn)
             dst = os.path.join(args.out, fn)   # flatten: ignore subdir
             with open(src, encoding="utf-8") as f:
                 text = f.read()
-            out_text, missing = render(text, subs)
+            out_text, missing = cards.render(text, subs)
             all_missing |= missing
             # LF newlines — rendered .sh/.tape run in Linux bash (Docker VHS); CRLF breaks them
             with open(dst, "w", encoding="utf-8", newline="\n") as f:
@@ -317,7 +338,7 @@ def main():
     if os.path.exists(display_src):
         with open(display_src, encoding="utf-8") as f:
             text = f.read()
-        out_text, missing = render(text, subs)
+        out_text, missing = cards.render(text, subs)
         all_missing |= missing
         with open(os.path.join(args.out, "display.sh"), "w", encoding="utf-8", newline="\n") as f:
             f.write(out_text)
@@ -376,6 +397,17 @@ def main():
 
     # Emit config.json for runtime scripts
     config = runtime_config(brand, subs, mem)
+    project_root = os.path.dirname(os.path.abspath(args.brand))
+    for n, item in card_scenes(brand.get("scenes", {})):
+        try:
+            html = cards.render_card(item["card"], item.get("fields"), subs, project_root,
+                                     os.path.join(args.templates, "cards"))
+        except ValueError as e:
+            sys.exit(f"brand.yaml: scene {n}: {e}")
+        dst = os.path.join(args.out, f"card-{n}.html")
+        with open(dst, "w", encoding="utf-8", newline="\n") as f:
+            f.write(html)
+        rendered.append(dst)
     with open(os.path.join(args.out, "config.json"), "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2)
 
