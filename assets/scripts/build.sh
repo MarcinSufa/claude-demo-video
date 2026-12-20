@@ -235,6 +235,7 @@ fi
 
 # ─── 2-8. Pipeline ──────────────────────────────────────────────────────
 step 26 "Voiceover (Edge TTS)";     "$PY" make-vo.py
+"$PY" fit-scenes.py
 step 34 "Captions";                 "$PY" make-captions.py
 # P2-1: log in once if an auth block is configured (authed scenes reuse the session)
 if [ "$("$PY" -c "import json;print(bool(json.load(open('config.json')).get('auth',{}).get('login_url')))")" = "True" ]; then

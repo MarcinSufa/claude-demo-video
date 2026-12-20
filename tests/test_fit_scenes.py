@@ -93,6 +93,9 @@ class Main(unittest.TestCase):
         self.assertEqual(fs.main(), 0)
         self.assertEqual(self._plan_bytes(), before)
 
+    def test_no_config_is_not_a_director_film(self):
+        self.assertEqual(fs.main(), 0)
+
     def test_matching_voice_writes_the_fit_into_the_plan(self):
         self._director_film(VOICE)
         out = io.StringIO()

@@ -42,7 +42,7 @@ def _load(path):
 
 def main():
     cfg = _load(CONFIG)
-    if not cfg.get("director"):
+    if not cfg or not cfg.get("director"):
         return 0
     lines = say_plan.measured_lines(cfg, _load(WORDS))
     if lines is None:

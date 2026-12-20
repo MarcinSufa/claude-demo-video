@@ -280,11 +280,12 @@ def custom_arc(custom_scenes, start_index=0, ctx=None):
     return plan
 
 
-def retarget_screen_recording(entry):
+def retarget_screen_recording(entry, director=False):
     """screen_recording: never let the pipeline write onto the user's source
-    footage. When the mascot will overlay this scene, retarget the entry's
-    mp4 to a build-local copy (build-scenes.sh makes the copy)."""
-    if entry.get("type") == "screen_recording" and entry["mascot_plan"].get("enabled"):
+    footage. When the mascot will overlay this scene, or a director film will
+    fit it to its line, retarget the entry's mp4 to a build-local copy
+    (build-scenes.sh makes the copy)."""
+    if entry.get("type") == "screen_recording" and (entry["mascot_plan"].get("enabled") or director):
         entry["mp4"] = f"videos/{entry['id']}_screen.mp4"
 
 
@@ -329,10 +330,11 @@ def main():
         sys.exit(f"Need >=2 scenes for crossfades, got {len(plan)}")
 
     mascot_cfg = cfg.get("mascot", {})
+    director = bool(cfg.get("director"))
     for entry in plan:
         ov = entry.pop("_mascot_override", None)
         entry["mascot_plan"] = mascot_stub(mascot_cfg, entry, ov)
-        retarget_screen_recording(entry)
+        retarget_screen_recording(entry, director)
 
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump({"arc": label, "scenes": plan}, f, indent=2)

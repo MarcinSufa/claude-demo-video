@@ -121,6 +121,15 @@ class TestMascotCacheLayers(unittest.TestCase):
                 f.write(b"v2")
             self.assertNotEqual(k1, scene_cache.overlay_key(clip, mascot, t))
 
+    def test_fit_fields_do_not_change_the_key(self):
+        e = {"id": "s1", "type": "html_mockup", "mp4": "videos/s1.mp4"}
+        self.assertEqual(scene_cache.cache_key(e),
+                         scene_cache.cache_key({**e, "fit_duration": 4.3, "fit": "trim"}))
+
+    def test_blender_frames_change_the_key(self):
+        e = {"id": "s1", "type": "blender", "mp4": "videos/s1.mp4", "frames": 150}
+        self.assertNotEqual(scene_cache.cache_key(e), scene_cache.cache_key({**e, "frames": 180}))
+
     def test_version_bumped(self):
         self.assertEqual(scene_cache.VERSION, "4")
 

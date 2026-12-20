@@ -24,6 +24,10 @@ CFG="${DEMO_CONFIG:-config.json}"
 MUSIC_VOL=0.45
 [ -f "$CFG" ] && MUSIC_VOL=$("$PY" -c "import json;print(json.load(open('$CFG')).get('music',{}).get('volume',0.45))")
 
+# The voice starts where make-vo.py put the word times (voice.leading_silence).
+VOICE_DELAY_MS=200
+[ -f "$CFG" ] && VOICE_DELAY_MS=$("$PY" -c "import json;print(round(float(json.load(open('$CFG')).get('voice',{}).get('leading_silence',0.2))*1000))")
+
 VIDEO_DUR=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$VIDEO")
 
 # ── P0-1 safety net: never silently truncate narration ──
@@ -36,7 +40,7 @@ if [ -f .music-none ] || [ ! -f "$MUSIC" ]; then
   echo "Mixing: voice only (no music bed)"
   ffmpeg -y -hide_banner -loglevel error \
     -i "$VIDEO" -i "$VO" \
-    -filter_complex "[1:a]adelay=200|200,volume=1.0,apad,loudnorm=I=-16:LRA=11:TP=-1.5[aout]" \
+    -filter_complex "[1:a]adelay=${VOICE_DELAY_MS}|${VOICE_DELAY_MS},volume=1.0,apad,loudnorm=I=-16:LRA=11:TP=-1.5[aout]" \
     -map 0:v -map "[aout]" -c:v copy -c:a aac -b:a 192k -ar 48000 -t "$VIDEO_DUR" "$OUT"
 else
   # ── Voice + music bed (sidechain ducked) ──
@@ -44,7 +48,7 @@ else
   ffmpeg -y -hide_banner -loglevel error \
     -i "$VIDEO" -i "$VO" -i "$MUSIC" \
     -filter_complex "\
-      [1:a]adelay=200|200,volume=1.0,apad,asplit=2[voice][voiceDuck];\
+      [1:a]adelay=${VOICE_DELAY_MS}|${VOICE_DELAY_MS},volume=1.0,apad,asplit=2[voice][voiceDuck];\
       [2:a]volume=${MUSIC_VOL}[music];\
       [music][voiceDuck]sidechaincompress=threshold=0.04:ratio=4:attack=15:release=300:makeup=1[ducked];\
       [ducked][voice]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,\

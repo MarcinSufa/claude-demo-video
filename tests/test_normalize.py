@@ -35,5 +35,23 @@ class DecideNormalization(unittest.TestCase):
         self.assertEqual(action, "trim")
 
 
+class SpeedFactor(unittest.TestCase):
+    def test_speed_factor(self):
+        self.assertAlmostEqual(normalize_clip.speed_factor(12.0, 6.0), 2.0)
+
+    def test_speed_factor_slows_a_short_recording(self):
+        self.assertAlmostEqual(normalize_clip.speed_factor(3.0, 6.0), 0.5)
+
+    def test_speed_factor_refuses_a_recording_far_longer_than_its_line(self):
+        with self.assertRaises(ValueError) as e:
+            normalize_clip.speed_factor(20.0, 4.0)
+        self.assertEqual(str(e.exception), "20.0 s recording into 4.0 s (5.0x), limit 0.5x to 4.0x")
+
+    def test_speed_factor_refuses_a_recording_far_shorter_than_its_line(self):
+        with self.assertRaises(ValueError) as e:
+            normalize_clip.speed_factor(2.0, 6.0)
+        self.assertIn("0.3x", str(e.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

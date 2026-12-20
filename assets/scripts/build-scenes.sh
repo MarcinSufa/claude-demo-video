@@ -181,6 +181,20 @@ PY
     # Mascot disabled (possibly after a previous overlaid build) — ship pristine.
     cp "$mp4.capture.mp4" "$mp4"
   fi
+
+  # Director film: fit the shipped clip to its voice line. The pristine
+  # .capture.mp4 is never fitted, so a changed line re-fits from the original.
+  fit=$(echo "$extra" | "$PY" -c "import json,sys;d=json.load(sys.stdin);print(f\"{d['fit_duration']} {d['fit']}\" if 'fit_duration' in d else '')")
+  if [ -n "$fit" ]; then
+    read -r fit_dur fit_mode <<< "$fit"
+    rc=0
+    { err=$("$PY" normalize-clip.py "$mp4" "$fit_dur" --mode "$fit_mode" 2>&1 >&5) || rc=$?; } 5>&1
+    if [ "$rc" = 3 ]; then
+      echo "scene $id: $err. Shorten the recording or lengthen the line."; exit 1
+    elif [ "$rc" != 0 ]; then
+      echo "$err"; exit 1
+    fi
+  fi
 done 3< .scene-rows.tsv
 
 rm -f .scene-rows.tsv

@@ -24,8 +24,9 @@ VERSION = "4"
 
 def cache_key(entry, dep_files=()):
     """Deterministic sha256 over the plan entry + dependent file contents + VERSION.
-    mascot_plan is excluded: mascot changes re-OVERLAY (overlay_key), never re-record."""
-    entry = {k: v for k, v in entry.items() if k != "mascot_plan"}
+    mascot_plan is excluded: mascot changes re-OVERLAY (overlay_key), never re-record.
+    fit_duration/fit are excluded: a changed voice line re-fits the cached clip."""
+    entry = {k: v for k, v in entry.items() if k not in ("mascot_plan", "fit_duration", "fit")}
     h = hashlib.sha256()
     h.update(("scene-cache-v" + VERSION).encode())
     h.update(json.dumps(entry, sort_keys=True).encode())

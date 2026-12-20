@@ -120,19 +120,22 @@ echo "   plan OK"
 
 # Director film: every scene carries its own say: line, so --plan fits the scene
 # lengths to the estimated voice and must predict a length.
-DIRECTOR="$TMP/director"; mkdir -p "$DIRECTOR"
+DIRECTOR="$TMP/director"; mkdir -p "$DIRECTOR/footage"
 cp -r "$PROJ"/{scripts,templates,mockups,package.json} "$DIRECTOR/"
+# A 6 s recording the build fits to its line on a build-local copy, never in place.
+ffmpeg -y -v error -f lavfi -i "testsrc=s=1280x720:d=6" -pix_fmt yuv420p "$DIRECTOR/footage/flow.mp4"
 cat > "$DIRECTOR/brand.yaml" <<'Y'
 project: { name: "Smoke", url: "smoke.test", version_tag: "v0" }
 palette: { bg: "#0a0705", fg: "#dcd7cf", accent: "#dbaf71", rule: "#29231f", end_card_bg: "#1e1714" }
 logo: { wordmark_italic: "Smo", wordmark_roman: "ke" }
 typography: { display: "Newsreader", body: "Inter", mono: "JetBrains Mono" }
-voice: { provider: "edge-tts", voice_id: "en-US-AndrewNeural" }
+voice: { provider: "edge-tts", voice_id: "en-US-AndrewNeural", leading_silence: 0.5 }
 music: { mode: "none" }
 backdrop: { type: "color", color: "#0a0705" }
 scenes:
   sequence:
     - { type: html_mockup, source: "mockups/a.html", say: "Smoke test scene one, with a spoken line." }
+    - { type: screen_recording, source: "footage/flow.mp4", say: "A recorded flow, fitted to its line." }
     - { type: html_mockup, source: "mockups/b.html", duration: 2.5 }
     - { type: html_mockup, source: "mockups/a.html", say: ["A second scene speaks twice.", "This is its last line."] }
 end_cards: { tagline: "Smoke.", spec_line: "a - b - c", url_pill: "smoke.test" }
@@ -198,4 +201,24 @@ for f in footage/da.mp4 footage/db.mp4; do
     || fail "diorama mutated source footage in place ($f is ${fdur}s, expected ~4s)"
 done
 echo "   diorama OK ($DIO, ${DW}x${DH}); source footage intact"
+
+# Director tier: every scene fitted to its line, built twice (the second run
+# re-fits cached clips). The binding gate must pass, the user's recording must
+# stay untouched, and the voice must start at voice.leading_silence.
+cd "$DIRECTOR"
+ln -s "$NM" node_modules 2>/dev/null || cp -r "$NM" node_modules
+sha() { "$PY" -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$1"; }
+FLOW_SHA=$(sha footage/flow.mp4)
+for run in 1 2; do
+  if ! bash scripts/build.sh > "$TMP/build-director-$run.log" 2>&1; then
+    tail -30 "$TMP/build-director-$run.log"; fail "director build $run exited non-zero"
+  fi
+  grep -q "scene alignment OK" "$TMP/build-director-$run.log" || { tail -30 "$TMP/build-director-$run.log"; fail "director build $run: no scene alignment OK"; }
+done
+[ "$(sha footage/flow.mp4)" = "$FLOW_SHA" ] || fail "director build wrote to the source recording"
+FIRST=$(ffmpeg -hide_banner -i videos/final-framed.mp4 -af silencedetect=noise=-40dB:d=0.1 -f null - 2>&1 \
+  | sed -n 's/.*silence_end: *\([0-9.]*\).*/\1/p' | head -1)
+"$PY" -c "import sys; sys.exit(0 if 0.45 <= float('${FIRST:-0}') <= 0.85 else 1)" \
+  || fail "director film's first sound at ${FIRST:-none} s, expected 0.45-0.85 s (voice.leading_silence 0.5)"
+echo "   director build OK (built twice, source intact, first sound ${FIRST} s)"
 echo "SMOKE PASS"
