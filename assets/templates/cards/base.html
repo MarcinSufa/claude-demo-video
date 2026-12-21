@@ -47,7 +47,7 @@
   const over = () => {
     const r = box.getBoundingClientRect(), cs = getComputedStyle(box);
     const top = r.top + parseFloat(cs.paddingTop) - 0.5, bottom = r.bottom - parseFloat(cs.paddingBottom) + 0.5;
-    return [...box.children].some(c => { const b = c.getBoundingClientRect(); return b.top < top || b.bottom > bottom; });
+    return [...box.children].some(c => { const b = c.getBoundingClientRect(); return b.height > 0 && (b.top < top || b.bottom > bottom); });
   };
   const size = f => els.forEach((el, i) => { el.style.fontSize = f(base[i]) + 'px'; });
   const fitText = () => {
