@@ -231,6 +231,31 @@ FIRST=$(ffmpeg -hide_banner -i videos/final-framed.mp4 -af silencedetect=noise=-
 echo "   director build OK (built twice, source intact, first sound ${FIRST} s)"
 
 rm mockups/b.html
+# A blender scene appears only in the preview: the full build would need the kit folder.
+mkdir -p shots
+cat > shots/cube.py <<'SHOT'
+import os, sys
+import bpy
+argv = sys.argv[sys.argv.index("--") + 1:]
+out, opts = argv[0], dict(zip(argv[1::2], argv[2::2]))
+end = int(opts.get("--frames", 6))
+sc = bpy.context.scene
+sc.render.engine = "BLENDER_WORKBENCH"
+sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
+sc.render.resolution_percentage = int(opts["--pct"])
+sc.render.image_settings.file_format = "PNG"
+sc.frame_start, sc.frame_end = 1, end
+for f in (int(x) for x in opts["--still"].split(",")):
+    sc.frame_set(f)
+    sc.render.filepath = os.path.join(out, "s%04d.png" % f)
+    bpy.ops.render.render(write_still=True)
+SHOT
+"$PY" - <<'PY'
+import yaml
+brand = yaml.safe_load(open("brand.yaml", encoding="utf-8"))
+brand["scenes"]["sequence"].append({"type": "blender", "script": "shots/cube.py", "duration": 3, "samples": 1})
+yaml.safe_dump(brand, open("brand.yaml", "w", encoding="utf-8"), sort_keys=False)
+PY
 if ! bash scripts/build.sh --preview > "$TMP/preview.log" 2>&1; then
   tail -30 "$TMP/preview.log"; fail "director --preview exited non-zero with a mockup file missing"
 fi
@@ -241,5 +266,11 @@ CARD=$(scene_id html_mockup card-)
 grep -q "card: metric" videos/storyboard.html || fail "storyboard does not name the card scene"
 grep -q "missing: card-" "$TMP/preview.log" && { cat "$TMP/preview.log"; fail "--preview flagged the card scene missing"; }
 [ -s ".build/.preview/$CARD.jpg" ] || { cat "$TMP/preview.log"; fail "--preview made no still for the card scene $CARD"; }
-echo "   director preview OK (videos/storyboard.html, missing mockup flagged, card scene named with a still)"
+SHOT_ID=$(scene_id blender cube.py)
+if "$PY" scripts/render-blender.py --find >/dev/null; then
+  [ -s ".build/.preview/$SHOT_ID.jpg" ] || { cat "$TMP/preview.log"; fail "--preview made no still for the blender scene $SHOT_ID"; }
+else
+  grep -q "preview: no still for $SHOT_ID (needs Blender)" "$TMP/preview.log" || { cat "$TMP/preview.log"; fail "--preview did not say why the blender scene has no still"; }
+fi
+echo "   director preview OK (videos/storyboard.html, missing mockup flagged, card and blender stills)"
 echo "SMOKE PASS"

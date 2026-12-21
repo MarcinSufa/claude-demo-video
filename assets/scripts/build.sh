@@ -187,6 +187,10 @@ for s in json.load(open("scene-plan.json", encoding="utf-8"))["scenes"]:
         if not os.path.isfile(src) and os.path.isfile(s["html_source"]):
             src = s["html_source"]
         url, settle = s["scene_spec"]["url"], str(s["scene_spec"]["settle_ms"])
+    elif s["type"] == "blender":
+        src = s["script"]
+        with open(f".scene-{s['id']}.json", "w", encoding="utf-8") as f:
+            json.dump({k: v for k, v in s.items() if k not in ("id", "type", "mp4")}, f)
     print("\t".join([s["id"], s["type"], s["mp4"], src, url, settle]))
 PY
   while IFS=$'\t' read -r id type mp4 src url settle <&3; do
@@ -205,9 +209,18 @@ PY
         if [ "$SERVER_UP" = "0" ]; then link_node_modules; start_server; SERVER_UP=1; fi
         node shot-still.mjs "$url" "$still" "$settle" </dev/null >/dev/null 2>&1 || reason="screenshot failed"
       fi
+    elif [ "$type" = "blender" ]; then
+      if [ ! -f "$src" ]; then
+        reason="shot script not found"
+      elif ! "$PY" render-blender.py --find >/dev/null; then
+        reason="needs Blender"
+      else
+        "$PY" render-blender.py --still ".scene-$id.json" "$still" --pct 25 </dev/null >/dev/null 2>&1 || reason="render failed"
+      fi
     else
       reason="no current clip; $type is not recorded in preview"
     fi
+    rm -f ".scene-$id.json"
     if [ -n "$reason" ]; then rm -f "$still"; echo "preview: no still for $id ($reason)"; fi
   done 3< .preview/rows.tsv
   step 90 "Storyboard";             "$PY" make-storyboard.py
