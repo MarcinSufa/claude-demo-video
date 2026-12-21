@@ -152,6 +152,11 @@ def timing_sha(voiceover, voice):
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
 
+def preview_sha(cfg):
+    payload = {k: cfg.get(k) for k in ("scenes", "voiceover", "voice")}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+
+
 def measured_lines(cfg, words):
     if not words:
         return None

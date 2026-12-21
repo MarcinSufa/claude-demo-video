@@ -155,6 +155,11 @@ grep -q "Predicted video length: *~" "$TMP/plan-director.log" || { cat "$TMP/pla
 grep -q "steps" "$DIRECTOR/.build/card-5.html" 2>/dev/null || fail "director --plan did not render the card scene to .build/card-5.html"
 echo "   director plan OK (card scene rendered)"
 
+rc=0; (cd "$DIRECTOR" && bash scripts/build.sh) > "$TMP/gate-director.log" 2>&1 || rc=$?
+{ [ "$rc" = "3" ] && grep -qx "No storyboard for this script. Run: bash scripts/build.sh --preview, show videos/storyboard.html to the user, and build after their OK." "$TMP/gate-director.log"; } \
+  || { cat "$TMP/gate-director.log"; fail "director build without a storyboard exited $rc, expected the gate (3)"; }
+echo "   storyboard gate OK"
+
 NM="${DEMO_SMOKE_NODE_MODULES:-}"
 [ -z "$NM" ] && [ -d "$SKILL/node_modules/playwright" ] && NM="$SKILL/node_modules"
 if ! have node || ! "$PY" -c "import edge_tts" 2>/dev/null || [ -z "$NM" ] || [ ! -d "$NM/playwright" ]; then
@@ -217,6 +222,9 @@ cd "$DIRECTOR"
 ln -s "$NM" node_modules 2>/dev/null || cp -r "$NM" node_modules
 sha() { "$PY" -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$1"; }
 FLOW_SHA=$(sha footage/flow.mp4)
+if ! bash scripts/build.sh --preview > "$TMP/preview-first.log" 2>&1; then
+  tail -30 "$TMP/preview-first.log"; fail "director --preview before the build exited non-zero"
+fi
 for run in 1 2; do
   if ! bash scripts/build.sh > "$TMP/build-director-$run.log" 2>&1; then
     tail -30 "$TMP/build-director-$run.log"; fail "director build $run exited non-zero"

@@ -6,8 +6,10 @@ per scene, the narration lines, flags, and the real voice with a play button
 that highlights the scene on screen at each moment.
 
   python make-storyboard.py [out.html]
+  python make-storyboard.py --check    # exit 3 when a director film has no storyboard for this script
 """
 import base64
+import datetime
 import html
 import importlib.util
 import json
@@ -24,6 +26,9 @@ WORDS = "vo-words.json"
 VOICE = "vo.mp3"
 STILLS = ".preview"
 OUT = "videos/storyboard.html"
+PREVIEW = "preview.json"
+GATE = ("No storyboard for this script. Run: bash scripts/build.sh --preview, "
+        "show videos/storyboard.html to the user, and build after their OK.")
 
 FAST_WPS = 3.0
 SILENT_SECONDS = 2.5
@@ -229,7 +234,29 @@ def _b64(path):
         return base64.b64encode(f.read()).decode("ascii")
 
 
+def write_preview(cfg, path=PREVIEW):
+    stamp = {"sha": say_plan.preview_sha(cfg),
+             "time": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(stamp, f, indent=2)
+
+
+def preview_current(cfg, path=PREVIEW):
+    if not cfg.get("director"):
+        return True
+    try:
+        stamp = _load(path)
+    except (OSError, ValueError):
+        return False
+    return isinstance(stamp, dict) and stamp.get("sha") == say_plan.preview_sha(cfg)
+
+
 def main(argv):
+    if argv[1:] == ["--check"]:
+        if preview_current(_load(CONFIG)):
+            return 0
+        print(GATE, file=sys.stderr)
+        return 3
     out = argv[1] if len(argv) > 1 else OUT
     cfg = _load(CONFIG)
     plan = _load(PLAN)["scenes"]
@@ -250,6 +277,7 @@ def main(argv):
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(page)
+    write_preview(cfg)
     total = rows[-1]["end"] if rows else 0.0
     target_note = f" (target {_seconds(float(target))})" if target else ""
     print(f"  storyboard: {len(rows)} scenes, {_seconds(total)}{target_note}")

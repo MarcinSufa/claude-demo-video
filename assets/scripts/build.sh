@@ -7,6 +7,7 @@
 #   bash scripts/build.sh                 # full build
 #   bash scripts/build.sh --plan          # P3-1 dry run: scene/VO length estimate, no render
 #   bash scripts/build.sh --preview       # director film: storyboard page with the real voice, no render
+#                                         # (a director film's full build needs a storyboard of the same script)
 #   bash scripts/build.sh --no-cache      # P0-2: ignore cached scene clips, recapture all
 #   bash scripts/build.sh --only c2       # P0-2: force-recapture scene c2, reuse the rest
 set -euo pipefail
@@ -152,6 +153,9 @@ if [ "$PLAN_ONLY" = "1" ]; then
   rc=0; "$PY" dry-run-plan.py || rc=$?
   exit $rc
 fi
+
+# A director film builds only the script its storyboard was made from.
+[ "$PREVIEW" = "1" ] || "$PY" make-storyboard.py --check || exit $?
 
 # html_mockup scenes: the http server serves THIS dir (.build), so user mockups
 # must be copied in (record-browser hits http://localhost:8765/<basename>).
