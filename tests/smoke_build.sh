@@ -281,4 +281,50 @@ else
   grep -q "preview: no still for $SHOT_ID (needs Blender)" "$TMP/preview.log" || { cat "$TMP/preview.log"; fail "--preview did not say why the blender scene has no still"; }
 fi
 echo "   director preview OK (videos/storyboard.html, missing mockup flagged, card and blender stills)"
+
+# Blender tier: a fresh scaffold laid out exactly as SKILL.md's init step, the
+# example shots copied into shots/, one blender scene (after a mockup) fitted to its line.
+if ! "$PY" "$ASSETS/scripts/render-blender.py" --find >/dev/null; then
+  echo "== blender smoke: SKIP (Blender not installed) =="
+  echo "SMOKE PASS"; exit 0
+fi
+echo "== blender smoke =="
+D="$TMP/blender-film"; A="$ASSETS"
+mkdir -p "$D"/{scripts,templates,mascots,music,mockups}
+cp "$A"/scripts/* "$D/scripts/"; cp -r "$A"/templates/* "$D/templates/"
+cp "$A"/mascots/*.json "$D/mascots/"; cp -r "$A"/music/* "$D/music/"
+cp -r "$A/blender" "$D/"
+cp "$A/brand.example.yaml" "$D/brand.yaml"; cp "$A/mockup.example.html" "$D/mockups/example.html"
+cp "$A/package.example.json" "$D/package.json"
+mkdir -p "$D/shots"; cp "$A"/blender/examples/{problem,verified,delivery_props}.py "$D/shots/"
+cat > "$D/brand.yaml" <<'Y'
+project: { name: "Smoke", url: "smoke.test", version_tag: "v0" }
+palette: { bg: "#0a0705", fg: "#dcd7cf", accent: "#dbaf71", rule: "#29231f", end_card_bg: "#1e1714" }
+logo: { wordmark_italic: "Smo", wordmark_roman: "ke" }
+typography: { display: "Newsreader", body: "Inter", mono: "JetBrains Mono" }
+voice: { provider: "edge-tts", voice_id: "en-US-AndrewNeural" }
+music: { mode: "none" }
+backdrop: { type: "color", color: "#0a0705" }
+scenes:
+  sequence:
+    - { type: html_mockup, source: "mockups/example.html", say: "A plain page opens the film." }
+    - { type: blender, script: "shots/verified.py", samples: 4, pct: 10, say: "One truck arrives and the site turns green." }
+end_cards: { tagline: "Smoke.", spec_line: "a - b - c", url_pill: "smoke.test" }
+Y
+cd "$D"
+ln -s "$NM" node_modules 2>/dev/null || cp -r "$NM" node_modules
+if ! bash scripts/build.sh --preview > "$TMP/preview-blender.log" 2>&1; then
+  tail -30 "$TMP/preview-blender.log"; fail "blender --preview exited non-zero"
+fi
+[ -f videos/storyboard.html ] || fail "blender --preview wrote no videos/storyboard.html"
+if ! bash scripts/build.sh > "$TMP/build-blender.log" 2>&1; then
+  tail -30 "$TMP/build-blender.log"; fail "blender build exited non-zero"
+fi
+read -r BCLIP BFIT <<< "$("$PY" -c "import json;s=next(s for s in json.load(open('.build/scene-plan.json'))['scenes'] if s['type']=='blender');print(s['mp4'], s['fit_duration'])" 2>/dev/null)"
+[ -f ".build/$BCLIP" ] || { tail -30 "$TMP/build-blender.log"; fail "no blender clip built (.build/$BCLIP)"; }
+BDUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 ".build/$BCLIP" 2>/dev/null)
+"$PY" -c "import sys; sys.exit(0 if abs(float('${BDUR:-0}') - float('${BFIT:-0}')) <= 0.05 else 1)" \
+  || fail "blender clip is ${BDUR}s, its fit_duration is ${BFIT}s"
+nonblank ".build/$BCLIP" 0.5 || fail "blender clip looks blank"
+echo "   blender OK (.build/$BCLIP, ${BDUR}s, fit ${BFIT}s)"
 echo "SMOKE PASS"
