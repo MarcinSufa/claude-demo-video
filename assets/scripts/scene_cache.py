@@ -11,6 +11,7 @@ run-to-run (which is what makes the P0-1/P3-1 timing math exact).
 
 cache_key() / is_fresh() are the pure, unit-tested core; main() is the plan/file glue.
 """
+import glob
 import hashlib
 import json
 import os
@@ -98,6 +99,13 @@ def dep_files_for(entry):
         # content) recomposes. url/capture windows carry their url/actions in the
         # entry JSON (already hashed), same as before_after capture halves.
         return [w["source"] for w in entry.get("windows", []) if w.get("source")]
+    if t == "blender":
+        script = entry["script"]
+        kit = os.environ.get("DEMO_BLENDER_KIT")
+        deps = {script, *glob.glob(os.path.join(os.path.dirname(script), "*.py"))}
+        if kit:
+            deps.update(glob.glob(os.path.join(kit, "**", "*.py"), recursive=True))
+        return sorted({os.path.normpath(p) for p in deps})
     return []
 
 

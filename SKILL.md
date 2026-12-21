@@ -118,6 +118,7 @@ Scene types and options: `references/scene-config.md`.
    mkdir -p "$D"/{scripts,templates,mascots,music,mockups}
    cp "$A"/scripts/* "$D/scripts/"; cp -r "$A"/templates/* "$D/templates/"
    cp "$A"/mascots/*.json "$D/mascots/"; cp -r "$A"/music/* "$D/music/"     # roster + CC0 manifest
+   cp -r "$A/blender" "$D/"                         # 3D shot kit, used only by blender scenes
    cp "$A/brand.example.yaml" "$D/brand.yaml"; cp "$A/mockup.example.html" "$D/mockups/example.html"
    cp "$A/package.example.json" "$D/package.json"   # Playwright installs HERE, not in a parent
    ```
@@ -164,7 +165,7 @@ After `build` completes, the user has:
 
 ## Testing & maintenance
 
-Re-copy all of `assets/scripts/*` and `assets/music/` after every skill update. `build.sh` warns on
+Re-copy all of `assets/scripts/*`, `assets/music/` and `assets/blender/` after every skill update. `build.sh` warns on
 drift; `DEMO_STRICT_SCRIPTS=1` makes it fatal.
 
 ## References (read on demand)

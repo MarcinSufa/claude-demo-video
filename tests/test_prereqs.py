@@ -26,5 +26,13 @@ class NeedsVhs(unittest.TestCase):
         self.assertFalse(prereqs.needs_vhs([]))
 
 
+class NeedsBlender(unittest.TestCase):
+    def test_true_when_the_plan_has_a_blender_scene(self):
+        self.assertTrue(prereqs.needs_blender(["html_mockup", "blender"]))
+
+    def test_false_without_one(self):
+        self.assertFalse(prereqs.needs_blender(["html_mockup"]))
+
+
 if __name__ == "__main__":
     unittest.main()

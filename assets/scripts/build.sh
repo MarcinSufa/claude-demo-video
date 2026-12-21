@@ -129,13 +129,14 @@ fi
 # ─── 1. Compile brand → .build/ + copy runtime scripts ──────────────────
 step 10 "Compiling brand.yaml"
 "$PY" "$SKILL_SCRIPTS/apply-brand.py" --brand brand.yaml --templates templates --out "$BUILD"
-cp "$SKILL_SCRIPTS"/{make-vo.py,make-captions.py,make-music.sh,plan-scenes.py,build-scenes.sh,assemble.sh,mix-final.sh,burn-captions.sh,record-frame.mjs,record-graph.mjs,record-endcards.mjs,record-browser.mjs,cut-clip.py,make-before-after.py,make-auth.mjs,timing_util.py,say_plan.py,fit-scenes.py,check-timing.py,dry-run-plan.py,normalize-clip.py,scene_cache.py,prereqs.py,autofit.py,mascot_data.py,render-mascot.py,resolve-mascot-timeline.py,overlay-mascot.py,mascot_brand.py,shade_sprite.py,import-spritesheet.py,gen-pixellab.py,diorama_layout.py,make-diorama.py,diorama_plan.py,fetch-music.py,glow_check.mjs,paint_guard.mjs,chromium_launch.mjs,verify-final.py,make-storyboard.py,shot-still.mjs} "$BUILD/"
+cp "$SKILL_SCRIPTS"/{make-vo.py,make-captions.py,make-music.sh,plan-scenes.py,build-scenes.sh,assemble.sh,mix-final.sh,burn-captions.sh,record-frame.mjs,record-graph.mjs,record-endcards.mjs,record-browser.mjs,cut-clip.py,make-before-after.py,make-auth.mjs,timing_util.py,say_plan.py,fit-scenes.py,check-timing.py,dry-run-plan.py,normalize-clip.py,scene_cache.py,prereqs.py,autofit.py,mascot_data.py,render-mascot.py,resolve-mascot-timeline.py,overlay-mascot.py,mascot_brand.py,shade_sprite.py,import-spritesheet.py,gen-pixellab.py,diorama_layout.py,make-diorama.py,diorama_plan.py,fetch-music.py,glow_check.mjs,paint_guard.mjs,chromium_launch.mjs,verify-final.py,make-storyboard.py,shot-still.mjs,render-blender.py} "$BUILD/"
 mkdir -p "$BUILD/videos"
 
 cd "$BUILD"
 export DEMO_CONFIG=config.json
 # Library music: the CC0 manifest lives with the skill assets, not the vendored scripts.
 export DEMO_MUSIC_MANIFEST="$SKILL_ASSETS/music/manifest.yaml"
+export DEMO_BLENDER_KIT="$SKILL_ASSETS/blender"
 # The pipeline runs from .build; export the project root so plan-scenes can
 # resolve user-relative scene source clips (e.g. before_after footage/*.mp4)
 # against it — same as the backdrop handling above.
@@ -294,6 +295,12 @@ require_edge_tts
 if "$PY" prereqs.py needs-vhs scene-plan.json; then
   command -v vhs >/dev/null || command -v docker >/dev/null || {
     echo "Missing: VHS (winget install charmbracelet.vhs) or Docker — required for terminal/multi-agent scenes"; exit 1; }
+fi
+if "$PY" prereqs.py needs-blender scene-plan.json; then
+  "$PY" render-blender.py --find >/dev/null || {
+    echo "Missing: Blender (winget install BlenderFoundation.Blender, or set BLENDER=/path/to/blender)"; exit 1; }
+  [ -f "$DEMO_BLENDER_KIT/dvkit.py" ] || {
+    echo "Missing: blender kit folder (copy assets/blender from the skill into demo-video/blender)"; exit 1; }
 fi
 
 # ─── node_modules + backdrop into .build/ ───────────────────────────────

@@ -142,6 +142,10 @@ json.dump(dp.build_plan(e, clips, style, mascot=mascot), open(f".diorama-{sid}.j
 PY
       "$PY" make-diorama.py ".diorama-$id.json" "$mp4"
       rm -f ".scene-$id.json" ".scene-$id"-*.json ".diorama-$id.json" ;;
+    blender)
+      echo "$extra" > ".scene-$id.json"
+      "$PY" render-blender.py ".scene-$id.json" "$mp4"
+      rm -f ".scene-$id.json" ;;
     *)
       echo "  unknown scene type: $type"; exit 1 ;;
   esac
