@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" style="background:{{palette_bg}}">
+<head>
+<style>html,body{background:{{palette_bg}} !important;margin:0;}</style>
+<meta charset="utf-8">
+<title>{{project_name}} card</title>
+{{google_fonts_link}}
+<style>
+  :root {
+    --bg: {{palette_bg}};
+    --fg: {{palette_fg}};
+    --fg-lo: {{palette_fg_lo}};
+    --accent: {{palette_accent}};
+    --rule: {{palette_rule}};
+    --panel: {{palette_end_card_bg}};
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1920px; height: 1080px; overflow: hidden;
+    background: var(--bg); color: var(--fg);
+    font-family: "{{font_body}}", -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    position: absolute; inset: 0; padding: 104px 160px;
+    display: flex; flex-direction: column; justify-content: safe center; gap: 44px;
+  }
+  .fit { overflow-wrap: anywhere; }
+  .fit:empty, .meta:empty { display: none; }
+  .display { font-family: "{{font_display}}", Georgia, serif; font-weight: 400; letter-spacing: -0.015em; }
+  .mono { font-family: "{{font_mono}}", ui-monospace, Consolas, monospace; }
+  .label {
+    font-family: "{{font_mono}}", ui-monospace, Consolas, monospace;
+    font-size: 40px; line-height: 1.25; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent);
+  }
+  .rule { width: 120px; height: 6px; background: var(--accent); flex: none; }
+</style>
+</head>
+<body>
+{{card_content}}
+<script>
+(() => {
+  const MIN = 32;
+  const box = document.querySelector('.card');
+  const els = [...box.querySelectorAll('.fit')];
+  const base = els.map(el => parseFloat(getComputedStyle(el).fontSize));
+  const over = () => {
+    const r = box.getBoundingClientRect(), cs = getComputedStyle(box);
+    const top = r.top + parseFloat(cs.paddingTop) - 0.5, bottom = r.bottom - parseFloat(cs.paddingBottom) + 0.5;
+    return [...box.children].some(c => { const b = c.getBoundingClientRect(); return b.top < top || b.bottom > bottom; });
+  };
+  const size = f => els.forEach((el, i) => { el.style.fontSize = f(base[i]) + 'px'; });
+  const fitText = () => {
+    for (let k = 1; k >= 0.1; k -= 0.02) {
+      size(b => Math.max(b * k, Math.min(b, MIN)));
+      if (!over()) return;
+    }
+    // Text this long cannot fit at the readable floor: shrink below it rather than overflow.
+    for (let k = 1; k >= 0.3; k -= 0.02) {
+      size(b => Math.min(b, MIN) * k);
+      if (!over()) return;
+    }
+  };
+  const fitShot = () => {
+    const frame = document.querySelector('.frame');
+    const img = frame && frame.querySelector('img');
+    if (!img || !img.naturalWidth) return;
+    const shot = img.parentElement;
+    const k = Math.min(frame.clientWidth / img.naturalWidth, frame.clientHeight / img.naturalHeight);
+    shot.style.width = img.naturalWidth * k + 'px';
+    shot.style.height = img.naturalHeight * k + 'px';
+    const zoom = (frame.dataset.zoom || '').split(' ').filter(Boolean).map(Number);
+    if (zoom.length !== 3) return;
+    const [x, y, s] = zoom;
+    const pan = c => Math.min(0, Math.max(100 - 100 * s, 50 - c * 100 * s));
+    img.style.transformOrigin = '0 0';
+    img.style.transform = `translate(${pan(x)}%, ${pan(y)}%) scale(${s})`;
+  };
+  const fit = () => { fitText(); fitShot(); };
+  fit();
+  document.fonts.ready.then(fit);
+  document.querySelectorAll('img').forEach(img => img.complete || img.addEventListener('load', fit));
+})();
+</script>
+</body>
+</html>
