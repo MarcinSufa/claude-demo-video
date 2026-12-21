@@ -1,6 +1,6 @@
 # Director film 2: script to finished film (0.13.0)
 
-Status: draft, revision 1. Builds on `2026-12-20-director-mode-design.md` (0.11.0) and assumes the 0.12.0 merge (ElevenLabs voice with timestamps, the spend gate, ElevenLabs music) has landed.
+Status: draft, revision 2 (user decisions on the open questions folded in, 2026-12-21). Builds on `2026-12-20-director-mode-design.md` (0.11.0) and assumes the 0.12.0 merge (ElevenLabs voice with timestamps, the spend gate, ElevenLabs music) has landed.
 
 ## Why
 
@@ -21,7 +21,7 @@ Status: draft, revision 1. Builds on `2026-12-20-director-mode-design.md` (0.11.
 3. **An animatic** (M3). `videos/animatic.mp4`: the stills held for each line, the real voice and the music bed, before any scene is rendered.
 4. **Sound effects and speed ramps** (M4). `sfx:` cues on a word or a time; a `ramp:` inside a 3D shot.
 5. **The mascot in a director film** (M5).
-6. **A flat music bed** (M6) beside the ducked one.
+6. **A flat music bed** (M6), the default for director films; ducking stays the default elsewhere.
 7. **A second 3D path** (M8): a `threejs` scene recorded frame by frame, no Blender needed.
 
 ## Pieces
@@ -36,7 +36,7 @@ Status: draft, revision 1. Builds on `2026-12-20-director-mode-design.md` (0.11.
 4. The one thing the viewer must remember.
 5. What real material exists (app recordings, a live URL, screenshots, numbers with a source)?
 
-Voice (free Edge TTS or paid ElevenLabs) and 3D are decided by the skill from the answers and stated in the plan; the user overrides in one line. A missing answer gets a stated default, never a second round of questions.
+Voice (free Edge TTS or paid ElevenLabs) and 3D are not asked: the skill decides them from the answers and states them in the plan; the user overrides in one line (user decision). A missing answer gets a stated default, never a second round of questions.
 
 **Story.** `references/script-writing.md` holds the method:
 
@@ -60,7 +60,7 @@ Voice (free Edge TTS or paid ElevenLabs) and 3D are decided by the skill from th
 | Line over 20 words | warn |
 | Total length off `project.target_seconds` by more than 15 % | warn |
 
-Lint never fails the build; the preview gate stays the only stop. The "line matches picture" rule is a heuristic and is meant to make the author look, not to prove a match.
+Lint never fails the build, and no rule ever becomes an error (user decision); the preview gate stays the only stop. The "line matches picture" rule is a heuristic and is meant to make the author look, not to prove a match.
 
 ### M2: Making 3D models
 
@@ -95,22 +95,27 @@ The goal is that the skill can model what a script asks for, not that it ships a
 ```
 
 - A word cue resolves through `.build/vo-words.json` after the fit; an unknown word or a time past the scene end fails compile with the scene number.
-- The library is four sounds synthesized by `make-sfx.sh` with ffmpeg `lavfi` (chime 1.6 s, click 0.05 s, pop 0.18 s, thud 0.6 s), generated at build time, so there is no audio file in the repo and no licence question. A user file (`sound: sfx/whoosh.wav`) is accepted.
+- Three sources, chosen per cue by the `sound:` value:
+  - a built-in name (`chime` 1.6 s, `click` 0.05 s, `pop` 0.18 s, `thud` 0.6 s): synthesized by `make-sfx.sh` with ffmpeg `lavfi` at build time, so there is no audio file in the repo and no licence question;
+  - a user file (`sound: sfx/whoosh.wav`);
+  - a generated effect (`sound: {prompt: "soft whoosh", seconds: 1.0}`): the ElevenLabs sound-generation API, behind the existing spend gate. Each effect has a content-addressed cache key (sha256 of prompt, seconds, prompt influence, output format), stored under `.sfx-cache/elevenlabs/<key>.mp3`. `spend-gate.py estimate` lists uncached effects beside uncached voice lines and the music budget, and the same approval code covers them (`--approve-spend <code>`); a cached effect is never billed and never needs approval. Without approval the build stops with exit 4, as for voice. `--preview` (`check --voice-only`) never generates an effect; the animatic plays cached effects only.
 - `mix-final.sh` places each cue with `adelay` at its absolute time and mixes it at `sfx.volume` (default 0.85) with `amix normalize=0`, before the limiter.
-- ElevenLabs sound generation is not in 0.13.0 (open question 2).
+- No test makes a paid call: tests use a recorded response fixture.
 
 **Speed ramp.** A `blender` or `threejs` scene may carry `ramp:` segments over its own animation, for example `[{frames: [1, 118], seconds: 5.5}, {frames: [119, 192], seconds: 1.9}]`. The renderer renders the source frames once, then retimes each segment to its seconds (frame blending for a slow segment, frame drop for a fast one) and concatenates. The sum of segment seconds must equal the fitted length within one frame, else compile fails and names the scene. A ramp on any other scene type fails compile.
 
 ### M5: Mascot in a director film
 
-`apply-brand.py` stops refusing an enabled mascot when the film is a director film. Mascot keyframes gain `at: {scene: 3, word: "orders"}` beside the existing seconds, resolved after the fit against the voice timeline, so a keyframe stays on its word when the voice changes. The overlay runs on `screen_recording`, `html_mockup` and card scenes; a keyframe that lands in a `blender` or `threejs` scene fails compile (the character belongs inside the 3D shot via the `character` recipe, open question 5).
+`apply-brand.py` stops refusing an enabled mascot when the film is a director film. Mascot keyframes gain `at: {scene: 3, word: "orders"}` beside the existing seconds, resolved after the fit against the voice timeline, so a keyframe stays on its word when the voice changes. The overlay runs on `screen_recording`, `html_mockup` and card scenes; a keyframe that lands in a `blender` or `threejs` scene fails compile (the character belongs inside the 3D shot via the `character` recipe; user decision).
 
 ### M6: Music mix option
 
 `music.mix: duck | flat` in `brand.yaml`:
 
-- `duck` (default, unchanged): `music.volume` default 0.45, sidechain compression under the voice.
-- `flat`: no sidechain, `music.volume` default 0.13, fade in 1 s, fade out 2.5 s at the film end.
+- `flat` (default for a director film): no sidechain, `music.volume` default 0.13, fade in 1 s, fade out 2.5 s at the film end.
+- `duck` (default for every other film, unchanged): `music.volume` default 0.45, sidechain compression under the voice. A director film opts in with `music.mix: duck`.
+
+The default is chosen at compile time from the director marker, so a film without `say:` mixes exactly as in 0.12.0.
 
 Both keep loudnorm and the timing gate. `mix-final.sh` also reads `MIX_VIDEO`, `MIX_VO`, `MIX_MUSIC`, `MIX_OUT` (defaults are today's paths) so M3 reuses it.
 
@@ -123,7 +128,7 @@ A `threejs` scene is a page that draws one shot with Three.js and is recorded de
 - A starter page and a tiny kit (`assets/three/dvkit.js`: scene, camera orbit, lights, palette, Standard-like color) mirror the Blender kit, so a recipe ported from Blender reads the same.
 - Three.js is vendored, not fetched: `assets/three/three.module.min.js` pinned to one release, with its `LICENSE` (MIT) beside it and the version in `assets/three/VERSION`. The build copies it into `.build/`; no CDN is contacted at build time.
 
-Why a vendored dependency is acceptable here: it is MIT, one file, has no install step and no transitive packages, runs inside the Chromium that Playwright already provides, and removes the largest prerequisite (Blender, several hundred MB to install) for simple shots (icons, flows, diagrams). It is used only when a `threejs` scene exists. Before it ships, one shot is built both ways and compared (open question 1).
+Why a vendored dependency is acceptable here: it is MIT, one file, has no install step and no transitive packages, runs inside the Chromium that Playwright already provides, and removes the largest prerequisite (Blender, several hundred MB to install) for simple shots (icons, flows, diagrams). It is used only when a `threejs` scene exists. It ships as planned; one shot is built both ways and compared (render time, look, lines of code), and the user makes the final keep or drop call on that comparison.
 
 ## Constraints
 
@@ -135,7 +140,6 @@ Why a vendored dependency is acceptable here: it is MIT, one file, has no instal
 
 ## Out of scope for 0.13.0
 
-- ElevenLabs sound effects generation.
 - A library of finished 3D models.
 - Physics, rigs with bones, or imported animation clips.
 - Realtime recording of WebGL pages.
