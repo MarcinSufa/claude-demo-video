@@ -1,5 +1,5 @@
-"""Lightweight consistency checks for the remotion-el docs/scaffold deliverables
-(T4): plugin version, gitignore example, and the cost-gate protocol being
+"""Lightweight consistency checks for the ElevenLabs docs/scaffold deliverables:
+plugin version, gitignore example, and the cost-gate protocol being
 documented where the agent (and the user) will actually read it.
 Run: python -m unittest discover -s tests
 """
@@ -26,7 +26,7 @@ class GitignoreExample(unittest.TestCase):
     def test_covers_all_required_entries(self):
         text = (ROOT / "assets" / "gitignore.example").read_text(encoding="utf-8")
         for entry in (".build/", ".env", ".tts-cache/", ".music-cache/",
-                      ".spend-ledger.jsonl", "remotion/node_modules/"):
+                      ".spend-ledger.jsonl"):
             self.assertIn(entry, text)
 
 
@@ -37,22 +37,6 @@ class SkillDocsMentionCostGate(unittest.TestCase):
         self.assertIn("--approve-spend", text)
         self.assertIn("APPROVAL CODE", text)
         self.assertIn("never generate", text.lower())
-
-    def test_skill_md_documents_remotion_licence(self):
-        text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("NOT MIT", text)
-
-
-class RemotionTemplateFiles(unittest.TestCase):
-    def test_pinned_versions_present(self):
-        pkg = json.loads((ROOT / "assets" / "remotion" / "package.json").read_text(encoding="utf-8"))
-        self.assertEqual(pkg["dependencies"]["remotion"], "4.0.527")
-        self.assertEqual(pkg["devDependencies"]["@remotion/cli"], "4.0.527")
-        self.assertTrue(pkg["dependencies"]["react"].startswith("19."))
-
-    def test_readme_states_the_licence_is_not_mit(self):
-        text = (ROOT / "assets" / "remotion" / "README.md").read_text(encoding="utf-8")
-        self.assertIn("NOT MIT", text)
 
 
 if __name__ == "__main__":

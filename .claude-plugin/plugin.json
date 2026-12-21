@@ -1,7 +1,7 @@
 {
   "name": "demo-video",
   "version": "0.12.0",
-  "description": "Turn your app or UI into a ~50s feature film: record your real running app (or an HTML mockup, a terminal, a Blender scene or a Remotion scene), narrated with AI voiceover (free Edge TTS by default; optional paid ElevenLabs), synced karaoke captions, a music bed (free by default; optional paid ElevenLabs Music), and your brand's palette/fonts/end-cards. One brand.yaml drives it.",
+  "description": "Turn your app or UI into a ~50s feature film: record your real running app (or an HTML mockup, a terminal or a Blender scene), narrated with AI voiceover (free Edge TTS by default; optional paid ElevenLabs), synced karaoke captions, a music bed (free by default; optional paid ElevenLabs Music), and your brand's palette/fonts/end-cards. One brand.yaml drives it.",
   "author": {
     "name": "Marcin Sufa",
     "email": "sufa.marcin@gmail.com"
@@ -23,7 +23,6 @@
     "vhs",
     "marketing",
     "launch-film",
-    "elevenlabs",
-    "remotion"
+    "elevenlabs"
   ]
 }

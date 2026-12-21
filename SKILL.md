@@ -1,6 +1,6 @@
 ---
 name: demo-video
-description: Record a real web app as video, or turn it into a polished ~50s narrated feature film. Quick capture drives a running app (localhost or live) with Playwright from a small scene.json and writes an mp4 with no voiceover or music, to verify a UI change or record a click-through. The full film adds real-UI, HTML-mockup or terminal scenes, AI voiceover (free Edge TTS, or paid ElevenLabs behind a cost gate), karaoke captions, a music bed and brand framing. A director film binds one narration line to each scene, shows a storyboard with the real voice before any picture is made, and adds card templates, Blender 3D shots and Remotion title cards. Use when the user says "record a click-through", "verify UI with video", "make a feature video", "demo video of my app", "record my app with narration", "product launch film", "storyboard the film first", "3D shot in the video", or in Polish "nagraj demo", "nagraj przeklikanie", "zrób film z aplikacji".
+description: Record a real web app as video, or turn it into a polished ~50s narrated feature film. Quick capture drives a running app (localhost or live) with Playwright from a small scene.json and writes an mp4 with no voiceover or music, to verify a UI change or record a click-through. The full film adds real-UI, HTML-mockup or terminal scenes, AI voiceover (free Edge TTS, or paid ElevenLabs behind a cost gate), karaoke captions, a music bed and brand framing. A director film binds one narration line to each scene, shows a storyboard with the real voice before any picture is made, and adds card templates and Blender 3D shots. Use when the user says "record a click-through", "verify UI with video", "make a feature video", "demo video of my app", "record my app with narration", "product launch film", "storyboard the film first", "3D shot in the video", or in Polish "nagraj demo", "nagraj przeklikanie", "zrób film z aplikacji".
 argument-hint: "[capture <scene.json> | init | plan | storyboard | build | preview]"
 ---
 
@@ -61,11 +61,11 @@ Open `sheet.png` / `last.png` with the Read tool and confirm the change is on sc
 A single `final-framed.mp4` (~50s, 1920×1080) showing **how an application works**:
 your scenes in your order (`browser_capture` of the real app, `html_mockup` for an unbuilt
 feature or a `card:` template, `before_after` bug to fix, `screen_recording`, `terminal` via VHS,
-`diorama`, `blender` 3D shots, `remotion` React scenes, built-in `graph`/`endcards`), voiceover, karaoke captions readable on light and dark UI,
+`diorama`, `blender` 3D shots, built-in `graph`/`endcards`), voiceover, karaoke captions readable on light and dark UI,
 a music bed ducked under the voice (CC0 library / procedural / your file / none) and brand
 framing. Free tools by default (ffmpeg, Playwright, VHS, Edge TTS). Paid and opt-in: ElevenLabs
 voice (`voice.provider: elevenlabs`), ElevenLabs Music (`music.mode: elevenlabs`), both behind the
-*Cost-gate protocol* below, and PixelLab mascot art. Remotion is opt-in too, and its licence is NOT MIT. The bundled `memory-product-default` arc (7 terminal scenes) is just an
+*Cost-gate protocol* below, and PixelLab mascot art. The bundled `memory-product-default` arc (7 terminal scenes) is just an
 example; usually you compose scenes around the real app.
 
 Not for 5-minute tutorials (it targets ~50s) or pure motion graphics with no UI, terminal or mockup
@@ -106,7 +106,7 @@ Use it for a narrated film where each scene carries its own line, above all one 
 
 ffmpeg and Node/Playwright are needed for all captures. Full films need Python 3.10+ and pyyaml;
 voice needs edge-tts (only for the default `voice.provider: edge-tts`). VHS is only for terminal scenes,
-Blender only for `blender` scenes, `remotion/node_modules` only for `remotion` scenes, and an
+Blender only for `blender` scenes, and an
 ElevenLabs key (`ELEVENLABS_API_KEY` or `.env`) only for an uncached ElevenLabs line or track. `build.sh` checks prerequisites and prints
 install commands. Full table and venv recipe: `references/setup.md`.
 
@@ -134,7 +134,7 @@ Scene types and options: `references/scene-config.md`.
 
 ## What the agent (Claude) does
 
-1. **Detect intent**. "record / capture / verify this UI" with no narration → Quick capture (above). A story to agree first, a storyboard, cards or 3D shots → Director film (above). "init demo-video" → scaffold mode. "build" → pipeline mode. "plan" / "dry run" / "how long will it be" → plan mode (`bash scripts/build.sh --plan`). "add a remotion scene" → remotion mode (2b). If unclear, ask which.
+1. **Detect intent**. "record / capture / verify this UI" with no narration → Quick capture (above). A story to agree first, a storyboard, cards or 3D shots → Director film (above). "init demo-video" → scaffold mode. "build" → pipeline mode. "plan" / "dry run" / "how long will it be" → plan mode (`bash scripts/build.sh --plan`). If unclear, ask which.
 
 2. **For `init`**: scaffold `<project>/demo-video/` (the layout `build.sh` expects):
    ```bash
@@ -150,9 +150,6 @@ Scene types and options: `references/scene-config.md`.
    - Mascot wanted: pick the best-fit roster character, `mascot_brand.remap_palette` it to the brand colors, write `mascot.json` next to `brand.yaml` (`references/mascot.md`).
    - Interview (3-5 questions: product name, URL, voice gender/tone, what each scene shows) and fill in `brand.yaml`. A director film uses its own interview (Director film, above).
    - Tell the user: "Run `npm install && npx playwright install chromium` in demo-video/, then `/demo-video plan` and `/demo-video build`."
-
-2b. **For `remotion`** (opt-in): copy `assets/remotion` to `demo-video/remotion` and tell the user to
-   run `cd remotion && pnpm install`. `init` never copies it: its pinned package is NOT MIT (`remotion/README.md`).
 
 3. **For `build`**: `bash scripts/build.sh` from `demo-video/`. Never run the steps by hand.
    It gates prerequisites arc-aware and STOPs with the install command for anything missing.

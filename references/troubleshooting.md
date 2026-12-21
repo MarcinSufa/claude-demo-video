@@ -207,12 +207,6 @@ when `spend-gate check` last ran, has no effect.
 so `spend-gate estimate` lists "retry of a rejected music track" as billed,
 then approve and re-run the build with the SAME env var still set.
 
-### `remotion` scene: "Missing: remotion/node_modules"
-
-`assets/remotion` is opt-in, not copied by `init` (its package.json pins a
-NON-MIT-licensed dependency). Copy it once: `assets/remotion` →
-`<project>/demo-video/remotion`, then `cd remotion && pnpm install`.
-
 ### Final video larger than 10 MB
 
 `record-frame.mjs` already encodes at CRF 28 with 96k audio, which keeps on-screen text readable.

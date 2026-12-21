@@ -11,7 +11,6 @@
 | **VHS** (Charm) | `sudo apt install vhs` (Charm apt repo) | `brew install vhs` / `winget install charmbracelet.vhs` | **only** terminal/multi-agent scenes |
 | **Docker** (alt) | system | system | VHS via container |
 | **Blender** | blender.org or distro package | blender.org / `winget install BlenderFoundation.Blender` | **only** `blender` scenes |
-| **Remotion** (opt-in, licence is NOT MIT) | `cd demo-video/remotion && pnpm install` | same | **only** `remotion` scenes |
 | **ElevenLabs key** (optional, paid) | `ELEVENLABS_API_KEY` env var, or `DEMO_ELEVENLABS_ENV_FILE` | same | **only** `voice.provider: elevenlabs` or `music.mode: elevenlabs` (cost gate: `brand-config.md`) |
 
 Python packages: `pip install --user` fails on PEP 668 distros (Debian/Ubuntu "externally-managed-environment"). Use a venv:

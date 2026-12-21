@@ -14,7 +14,6 @@ A single `videos/final-framed.mp4` (1920×1080, ~50s) that shows **how your appl
 - 📝 **Karaoke word-highlight captions** synced to the voice, readable on light *and* dark UI.
 - 🎵 **Music bed**: a CC0 track per mood (calm / uplift / tech / bugfix) from a checksummed library, a procedural pad, your own track, or none, or optional **paid** ElevenLabs Music composed to the real scene timing, fitted to the video length and auto-ducked under the voice.
 - 🖼️ **Beautiful framing**, your brand palette, fonts, logo and end cards; the demo can play inside a styled window composited on a real workspace photo.
-- 🎞️ **Optional Remotion scenes**, a rendered React composition as a scene type (opt-in package, non-MIT licence, see `remotion/README.md`).
 
 Built entirely with **free tools by default**, `ffmpeg`, Playwright headless Chromium, VHS (Charm), `edge-tts`. No Synthesia / HeyGen / After Effects subscription.
 
@@ -138,7 +137,7 @@ Scene captures are **cached**, edit only the voiceover and the next build reuses
 - **Python: the brains.** Config + orchestration math: the brand compiler (`apply-brand.py`), voiceover and caption generation, scene planning, the timing model + the *truncation gate* (`timing_util.py` / `check-timing.py`), opt-in auto-fit, per-scene duration pinning, scene-capture cache hashing, and arc-aware prerequisite checks. The pure logic is unit-tested (`tests/`, `python3 -m unittest discover -s tests`).
 - **Node + Playwright: the camera.** Anything that drives a browser: capturing your real running app (`record-browser.mjs`), the HTML scenes (knowledge graph, end cards, mockups), the one-time login (`make-auth.mjs`), and the window-on-desk frame snapshot, plus a smooth fake cursor and an auto-trim for slow boot/auth splashes.
 - **ffmpeg: the editor.** Every pixel and audio operation: normalize, crossfade, speed, sidechain-duck the music under the voice, burn captions, composite the frame.
-- **Edge TTS** (free Microsoft neural voices, no API key, default) · optional **paid** ElevenLabs voice/music (cost-gated) · **VHS / Charm** (terminal scenes) · optional **Remotion** (rendered React scenes, non-MIT licence) · **HTML/CSS** templates (end cards, graph, mockups) · **YAML** (the one config file).
+- **Edge TTS** (free Microsoft neural voices, no API key, default) · optional **paid** ElevenLabs voice/music (cost-gated) · **VHS / Charm** (terminal scenes) · **HTML/CSS** templates (end cards, graph, mockups) · **YAML** (the one config file).
 
 **Generated vs. authored**
 
@@ -165,9 +164,7 @@ White flashes, sync drift, audio truncation, fonts not loading → [references/t
 
 ## License
 
-MIT, see [LICENSE](./LICENSE). The optional `remotion/` scene package is **NOT MIT**:
-Remotion is free for companies/individuals with 3 or fewer people, paid above that, see [remotion/README.md](./assets/remotion/README.md) and https://www.remotion.dev/license.
-It's opt-in and not copied by `init`.
+MIT, see [LICENSE](./LICENSE).
 
 ## Author
 

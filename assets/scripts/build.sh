@@ -342,11 +342,6 @@ if "$PY" prereqs.py needs-blender scene-plan.json; then
   [ -f "$DEMO_BLENDER_KIT/dvkit.py" ] || {
     echo "Missing: blender kit folder (copy assets/blender from the skill into demo-video/blender)"; exit 1; }
 fi
-# Remotion (non-MIT, opt-in) is needed ONLY for `type: remotion` scenes.
-if "$PY" prereqs.py needs-remotion scene-plan.json; then
-  [ -d "$ROOT/remotion/node_modules/remotion" ] || {
-    echo "Missing: remotion/node_modules (run: cd remotion && pnpm install), required for remotion scenes"; exit 1; }
-fi
 
 # ─── node_modules + backdrop into .build/ ───────────────────────────────
 link_node_modules
