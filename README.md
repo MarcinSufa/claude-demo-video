@@ -91,7 +91,7 @@ voiceover:
   # ... ~12-15 short lines, ~80 words, ~45s of speech
 
 music: { mode: "library", style: "uplift" }   # or "procedural" | "file" | "none"
-end_cards: { tagline: "Orders, handled.", spec_line: "fast · clear · reliable", url_pill: "example.com" }
+end_cards: { tagline: "<your tagline>", spec_line: "<short spec line>", url_pill: "example.com" }
 ```
 
 Full schema: [references/brand-config.md](./references/brand-config.md) · scene options: [references/scene-config.md](./references/scene-config.md).
@@ -169,5 +169,3 @@ MIT — see [LICENSE](./LICENSE).
 ## Author
 
 [Marcin Sufa](mailto:sufa.marcin@gmail.com) · [@smolexander](https://x.com/smolexander)
-
-Built while shipping [ExoVault](https://exovault.co) — encrypted persistent memory for AI agents.

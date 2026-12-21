@@ -46,7 +46,7 @@ logo:
       </g>
     </svg>
 
-  # Wordmark split for italic + roman typographic move (e.g. ExoVault → Exo + Vault)
+  # Wordmark split for italic + roman typographic move (e.g. MyProduct → My + Product)
   wordmark_italic: "My"            # part rendered italic light
   wordmark_roman:  "Product"       # part rendered roman medium
   # OR set wordmark_full to skip the split:
@@ -79,7 +79,7 @@ voice:
   # an English brand name (e.g. a pl-PL voice misreads an English product name).
   # pronounce:
   #   "<YourBrand>": "<respelling>"  # respell so a Polish voice says it English-ish
-  #   ExoVault: "Exo Vault"        # force a space/break
+  #   MyProduct: "My Product"      # force a space/break
   #   kubectl: "kube control"      # expand jargon
 
 # ─── AUTH (optional) ───────────────────────────────────────────────────
