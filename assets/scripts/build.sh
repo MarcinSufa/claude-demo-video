@@ -6,6 +6,7 @@
 # Usage (run from project root, where brand.yaml lives):
 #   bash scripts/build.sh                 # full build
 #   bash scripts/build.sh --plan          # P3-1 dry run: scene/VO length estimate, no render
+#   bash scripts/build.sh --preview       # director film: storyboard page with the real voice, no render
 #   bash scripts/build.sh --no-cache      # P0-2: ignore cached scene clips, recapture all
 #   bash scripts/build.sh --only c2       # P0-2: force-recapture scene c2, reuse the rest
 set -euo pipefail
@@ -30,6 +31,31 @@ step() {                       # step <percent> <label...>
   for ((i = 0; i < width; i++)); do [ "$i" -lt "$filled" ] && bar+="█" || bar+="░"; done
   local el=$(( $(date +%s) - BUILD_START ))
   printf "\n[%s] %3d%%  %-28s %dm%02ds\n" "$bar" "$pct" "$label" $((el / 60)) $((el % 60))
+}
+
+require_edge_tts() {
+  "$PY" -c "import edge_tts" 2>/dev/null || { echo "Missing: pip install --user edge-tts"; exit 1; }
+}
+
+link_node_modules() {
+  [ -e node_modules ] || ln -s "$ROOT/node_modules" node_modules 2>/dev/null || cp -r "$ROOT/node_modules" node_modules
+}
+
+# Local server for Playwright HTML scenes (serves .build/)
+start_server() {
+  if ! curl -s -o /dev/null http://localhost:8765/; then
+    "$PY" -m http.server 8765 >/dev/null 2>&1 &
+    SERVER_PID=$!
+    trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+    sleep 1
+  fi
+}
+
+middle_frame() {               # middle_frame <clip> <out.jpg>
+  local dur
+  dur=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$1" 2>/dev/null) || return 1
+  ffmpeg -y -v error -ss "$(awk -v d="$dur" 'BEGIN { print d / 2 }')" -i "$1" -frames:v 1 \
+    -vf scale=640:-2 "$2" </dev/null 2>/dev/null && [ -s "$2" ]
 }
 
 [ -f brand.yaml ] || { echo "Missing brand.yaml — run /demo-video init or copy assets/brand.example.yaml"; exit 1; }
@@ -60,10 +86,11 @@ if [ -f "$ROOT/vo.mp3" ]; then
 fi
 
 # ─── Flags ──────────────────────────────────────────────────────────────
-PLAN_ONLY=0; NO_CACHE=0; ONLY=""
+PLAN_ONLY=0; PREVIEW=0; NO_CACHE=0; ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --plan)            PLAN_ONLY=1 ;;
+    --preview)         PREVIEW=1 ;;
     --no-cache|--force) NO_CACHE=1 ;;
     --only)            shift; ONLY="${1:-}" ;;
     --only=*)          ONLY="${1#--only=}" ;;
@@ -102,7 +129,7 @@ fi
 # ─── 1. Compile brand → .build/ + copy runtime scripts ──────────────────
 step 10 "Compiling brand.yaml"
 "$PY" "$SKILL_SCRIPTS/apply-brand.py" --brand brand.yaml --templates templates --out "$BUILD"
-cp "$SKILL_SCRIPTS"/{make-vo.py,make-captions.py,make-music.sh,plan-scenes.py,build-scenes.sh,assemble.sh,mix-final.sh,burn-captions.sh,record-frame.mjs,record-graph.mjs,record-endcards.mjs,record-browser.mjs,cut-clip.py,make-before-after.py,make-auth.mjs,timing_util.py,say_plan.py,fit-scenes.py,check-timing.py,dry-run-plan.py,normalize-clip.py,scene_cache.py,prereqs.py,autofit.py,mascot_data.py,render-mascot.py,resolve-mascot-timeline.py,overlay-mascot.py,mascot_brand.py,shade_sprite.py,import-spritesheet.py,gen-pixellab.py,diorama_layout.py,make-diorama.py,diorama_plan.py,fetch-music.py,glow_check.mjs,paint_guard.mjs,chromium_launch.mjs,verify-final.py} "$BUILD/"
+cp "$SKILL_SCRIPTS"/{make-vo.py,make-captions.py,make-music.sh,plan-scenes.py,build-scenes.sh,assemble.sh,mix-final.sh,burn-captions.sh,record-frame.mjs,record-graph.mjs,record-endcards.mjs,record-browser.mjs,cut-clip.py,make-before-after.py,make-auth.mjs,timing_util.py,say_plan.py,fit-scenes.py,check-timing.py,dry-run-plan.py,normalize-clip.py,scene_cache.py,prereqs.py,autofit.py,mascot_data.py,render-mascot.py,resolve-mascot-timeline.py,overlay-mascot.py,mascot_brand.py,shade_sprite.py,import-spritesheet.py,gen-pixellab.py,diorama_layout.py,make-diorama.py,diorama_plan.py,fetch-music.py,glow_check.mjs,paint_guard.mjs,chromium_launch.mjs,verify-final.py,make-storyboard.py,shot-still.mjs} "$BUILD/"
 mkdir -p "$BUILD/videos"
 
 cd "$BUILD"
@@ -129,6 +156,62 @@ fi
 # must be copied in (record-browser hits http://localhost:8765/<basename>).
 if [ -d "$ROOT/mockups" ]; then
   cp "$ROOT"/mockups/*.html . 2>/dev/null || true
+fi
+
+# ─── --preview: storyboard with the real voice, then exit ───────────────
+# Never records a scene: a still comes from a current cached clip, a screen
+# recording's own file or a mockup screenshot, else the page shows a placeholder.
+if [ "$PREVIEW" = "1" ]; then
+  [ "$("$PY" -c "import json;print(bool(json.load(open('config.json')).get('director')))")" = "True" ] \
+    || { echo "--preview needs say: lines under scenes.sequence"; exit 1; }
+  require_edge_tts
+  step 30 "Voiceover (Edge TTS)";   "$PY" make-vo.py
+  "$PY" fit-scenes.py
+  step 60 "Stills"
+  rm -rf .preview; mkdir -p .preview
+  HAVE_BROWSER=0
+  command -v node >/dev/null && [ -d "$ROOT/node_modules/playwright" ] && HAVE_BROWSER=1
+  SERVER_UP=0
+  # Empty fields are "-": read collapses runs of tabs.
+  "$PY" - > .preview/rows.tsv <<'PY'
+import json, os
+root = os.environ["DEMO_ROOT"]
+for s in json.load(open("scene-plan.json", encoding="utf-8"))["scenes"]:
+    src, url, settle = "-", "-", "800"
+    if s["type"] == "screen_recording":
+        src = s["source"]
+    elif s["type"] == "html_mockup":
+        src = os.path.join(root, s["html_source"]).replace("\\", "/")
+        url, settle = s["scene_spec"]["url"], str(s["scene_spec"]["settle_ms"])
+    print("\t".join([s["id"], s["type"], s["mp4"], src, url, settle]))
+PY
+  while IFS=$'\t' read -r id type mp4 src url settle <&3; do
+    still=".preview/$id.jpg"; reason=""
+    if [ "$type" != "screen_recording" ] && [ -f "$mp4.capture.mp4" ] \
+       && "$PY" scene_cache.py check scene-plan.json "$id" 2>/dev/null; then
+      middle_frame "$mp4.capture.mp4" "$still" || reason="frame grab failed"
+    elif [ "$type" = "screen_recording" ] || [ "$type" = "html_mockup" ]; then
+      if [ ! -f "$src" ]; then
+        reason="source file not found"
+      elif [ "$type" = "screen_recording" ]; then
+        middle_frame "$src" "$still" || reason="frame grab failed"
+      elif [ "$HAVE_BROWSER" = "0" ]; then
+        reason="needs node and Playwright"
+      else
+        if [ "$SERVER_UP" = "0" ]; then link_node_modules; start_server; SERVER_UP=1; fi
+        node shot-still.mjs "$url" "$still" "$settle" </dev/null >/dev/null 2>&1 || reason="screenshot failed"
+      fi
+    else
+      reason="no current clip; $type is not recorded in preview"
+    fi
+    if [ -n "$reason" ]; then rm -f "$still"; echo "preview: no still for $id ($reason)"; fi
+  done 3< .preview/rows.tsv
+  step 90 "Storyboard";             "$PY" make-storyboard.py
+  cd "$ROOT"; mkdir -p videos
+  cp "$BUILD/videos/storyboard.html" videos/
+  echo ""
+  echo "Storyboard -> $ROOT/videos/storyboard.html"
+  exit 0
 fi
 
 # Mascot: resolve the art SOURCE into sprite frames in ./mascot. Three sources,
@@ -205,7 +288,7 @@ echo "  Estimated build time: ~${EST_LO}-${EST_HI} min ($N_SCENES scenes). Live 
 # ─── 0b. Arc-aware prerequisite gate (full build) ───────────────────────
 # Playwright is always needed (end-card / graph / terminal-on-desk composite use it).
 command -v node >/dev/null || { echo "Missing: node"; exit 1; }
-python -c "import edge_tts" 2>/dev/null || { echo "Missing: pip install --user edge-tts"; exit 1; }
+require_edge_tts
 [ -d "$ROOT/node_modules/playwright" ] || { echo "Missing: pnpm add playwright && pnpm exec playwright install chromium"; exit 1; }
 # VHS/Docker is needed ONLY for terminal / multi-agent scenes.
 if "$PY" prereqs.py needs-vhs scene-plan.json; then
@@ -214,7 +297,7 @@ if "$PY" prereqs.py needs-vhs scene-plan.json; then
 fi
 
 # ─── node_modules + backdrop into .build/ ───────────────────────────────
-[ -e node_modules ] || ln -s "$ROOT/node_modules" node_modules 2>/dev/null || cp -r "$ROOT/node_modules" node_modules
+link_node_modules
 BACKDROP_SRC="$("$PY" -c "import json;print(json.load(open('config.json'))['subs']['backdrop_source'])")"
 if [[ "$BACKDROP_SRC" == http* ]]; then
   echo "  downloading backdrop..."
@@ -225,13 +308,7 @@ elif [ -f "$BACKDROP_SRC" ]; then
   cp "$BACKDROP_SRC" videos/backdrop.jpg
 fi
 
-# Local server for Playwright HTML scenes (serves .build/)
-if ! curl -s -o /dev/null http://localhost:8765/; then
-  "$PY" -m http.server 8765 >/dev/null 2>&1 &
-  SERVER_PID=$!
-  trap "kill $SERVER_PID 2>/dev/null || true" EXIT
-  sleep 1
-fi
+start_server
 
 # ─── 2-8. Pipeline ──────────────────────────────────────────────────────
 step 26 "Voiceover (Edge TTS)";     "$PY" make-vo.py

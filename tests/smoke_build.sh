@@ -118,6 +118,11 @@ fi
 grep -q "html_mockup" "$TMP/plan.log" || { cat "$TMP/plan.log"; fail "--plan did not resolve scenes"; }
 echo "   plan OK"
 
+rc=0; bash scripts/build.sh --preview > "$TMP/preview-refused.log" 2>&1 || rc=$?
+{ [ "$rc" = "1" ] && grep -qx -- "--preview needs say: lines under scenes.sequence" "$TMP/preview-refused.log"; } \
+  || { cat "$TMP/preview-refused.log"; fail "--preview on a film without say: lines exited $rc, expected the refusal"; }
+echo "   preview refusal OK"
+
 # Director film: every scene carries its own say: line, so --plan fits the scene
 # lengths to the estimated voice and must predict a length.
 DIRECTOR="$TMP/director"; mkdir -p "$DIRECTOR/footage"
@@ -221,4 +226,12 @@ FIRST=$(ffmpeg -hide_banner -i videos/final-framed.mp4 -af silencedetect=noise=-
 "$PY" -c "import sys; sys.exit(0 if 0.45 <= float('${FIRST:-0}') <= 0.85 else 1)" \
   || fail "director film's first sound at ${FIRST:-none} s, expected 0.45-0.85 s (voice.leading_silence 0.5)"
 echo "   director build OK (built twice, source intact, first sound ${FIRST} s)"
+
+rm mockups/b.html
+if ! bash scripts/build.sh --preview > "$TMP/preview.log" 2>&1; then
+  tail -30 "$TMP/preview.log"; fail "director --preview exited non-zero with a mockup file missing"
+fi
+grep -q "missing: mockups/b.html" "$TMP/preview.log" || { cat "$TMP/preview.log"; fail "--preview did not flag the missing mockup"; }
+grep -q 'data:audio/mpeg;base64,' videos/storyboard.html 2>/dev/null || fail "no videos/storyboard.html with the narration"
+echo "   director preview OK (videos/storyboard.html, missing mockup flagged)"
 echo "SMOKE PASS"
