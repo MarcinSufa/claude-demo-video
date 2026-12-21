@@ -3,6 +3,7 @@ with flags, and the rows into one self-contained storyboard page."""
 import importlib.util
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "assets", "scripts"))
@@ -57,6 +58,15 @@ class SceneRows(unittest.TestCase):
         r = ms.scene_rows(plan, items, lines, 0.6, info)
         self.assertEqual(r[0]["flags"], ["retime: 20.0 s recording into 4.0 s (5.0x), limit 0.5x to 4.0x"])
         self.assertIn("missing: mockups/t.html", r[1]["flags"])
+
+    def test_a_card_scene_shows_its_card_name_and_is_never_missing(self):
+        items = [ITEMS[0], {"type": "html_mockup", "source": "card-2.html", "card": "metric", "duration": 4.0}, ITEMS[2]]
+        with tempfile.TemporaryDirectory() as root:
+            info = ms.source_info(PLAN, items, root)
+        r = ms.scene_rows(PLAN, items, LINES, 0.6, info)
+        self.assertEqual(r[1]["ref"], "card: metric")
+        self.assertNotIn("missing", " ".join(r[1]["flags"]))
+        self.assertIn("missing: mockups/t.html", r[2]["flags"])
 
     def test_a_retime_inside_the_limits_is_not_flagged(self):
         plan = [{"id": "s1", "type": "screen_recording", "fit_duration": 4.0, "fit": "speed"}, PLAN[2]]

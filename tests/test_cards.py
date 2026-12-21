@@ -160,7 +160,7 @@ class CompileCards(CardTestCase):
         cfg = ab.runtime_config({"scenes": {"sequence": self.SEQ}}, dict(SUBS), {})
         first = cfg["scenes"]["sequence"][0]
         self.assertEqual(first["source"], "card-1.html")
-        self.assertNotIn("card", first)
+        self.assertEqual(first["card"], "title")
         self.assertNotIn("fields", first)
         self.assertEqual(cfg["scenes"]["sequence"][1], self.SEQ[1])
         self.assertEqual(self.SEQ[0]["card"], "title")

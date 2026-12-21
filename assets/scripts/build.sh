@@ -183,6 +183,9 @@ for s in json.load(open("scene-plan.json", encoding="utf-8"))["scenes"]:
         src = s["source"]
     elif s["type"] == "html_mockup":
         src = os.path.join(root, s["html_source"]).replace("\\", "/")
+        # A card scene's page is rendered into .build, not the project.
+        if not os.path.isfile(src) and os.path.isfile(s["html_source"]):
+            src = s["html_source"]
         url, settle = s["scene_spec"]["url"], str(s["scene_spec"]["settle_ms"])
     print("\t".join([s["id"], s["type"], s["mp4"], src, url, settle]))
 PY

@@ -132,7 +132,7 @@ def compile_cards(scenes):
             sys.exit(f"brand.yaml: scene {n}: card: works only on a type: html_mockup scene")
         if "source" in item:
             sys.exit(f"brand.yaml: scene {n}: give card: or source:, not both")
-        compiled = {k: v for k, v in item.items() if k not in ("card", "fields")}
+        compiled = {k: v for k, v in item.items() if k != "fields"}
         compiled["source"] = f"card-{n}.html"
         items[n - 1] = compiled
     return dict(scenes, **{key: items})

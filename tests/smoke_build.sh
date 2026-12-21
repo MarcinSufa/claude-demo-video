@@ -236,5 +236,10 @@ if ! bash scripts/build.sh --preview > "$TMP/preview.log" 2>&1; then
 fi
 grep -q "missing: mockups/b.html" "$TMP/preview.log" || { cat "$TMP/preview.log"; fail "--preview did not flag the missing mockup"; }
 grep -q 'data:audio/mpeg;base64,' videos/storyboard.html 2>/dev/null || fail "no videos/storyboard.html with the narration"
-echo "   director preview OK (videos/storyboard.html, missing mockup flagged)"
+scene_id() { "$PY" -c "import json,sys;print(next(s['id'] for s in json.load(open('.build/scene-plan.json'))['scenes'] if s['type']==sys.argv[1] and sys.argv[2] in s.get('html_source', s.get('script', ''))))" "$1" "$2"; }
+CARD=$(scene_id html_mockup card-)
+grep -q "card: metric" videos/storyboard.html || fail "storyboard does not name the card scene"
+grep -q "missing: card-" "$TMP/preview.log" && { cat "$TMP/preview.log"; fail "--preview flagged the card scene missing"; }
+[ -s ".build/.preview/$CARD.jpg" ] || { cat "$TMP/preview.log"; fail "--preview made no still for the card scene $CARD"; }
+echo "   director preview OK (videos/storyboard.html, missing mockup flagged, card scene named with a still)"
 echo "SMOKE PASS"

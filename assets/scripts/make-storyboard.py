@@ -46,6 +46,8 @@ OTHER_COLOR = "#7a7a7a"
 def _ref(item):
     if isinstance(item, str):
         return item
+    if item.get("card"):
+        return f"card: {item['card']}"
     for key in ("source", "script", "url"):
         if item.get(key):
             return str(item[key])
@@ -208,7 +210,7 @@ def source_info(plan, items, root):
     info = {}
     for entry, item in zip(plan, items):
         source = item.get("source") if isinstance(item, dict) else None
-        if not source:
+        if not source or item.get("card"):
             continue
         path = source if os.path.isabs(source) else os.path.join(root, source)
         exists = os.path.isfile(path)
