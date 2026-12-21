@@ -5,6 +5,11 @@
 `--plan` stops here after `dry-run-plan.py`) → mascot frames (if enabled) → the 7 media steps
 below, with `build-scenes.sh` (records every scene by type), the optional auth login and
 `autofit.py` before step 3, and `verify-final.py` before step 7.
+A director film (a `sequence` item has `say:`, see `references/director.md`) adds
+`fit-scenes.py` right after `make-vo.py`, renders `blender` scenes with `render-blender.py`
+and skips `autofit.py`. Before recording, `make-storyboard.py --check` stops the build with
+exit 3 until `bash scripts/build.sh --preview` has made `videos/storyboard.html` for the
+current script.
 Only scene clips are cached (see "Cache behavior"); the other steps re-run on every build.
 
 ```
@@ -12,9 +17,11 @@ apply-brand.py    → compile brand.yaml → .build/ (rendered templates + confi
 plan-scenes.py    → resolve the scene sequence → scene-plan.json   (--plan stops here: dry-run-plan.py)
 render-mascot.py  → mascot sprite frames (if mascot: configured)
 make-vo.py        → Edge TTS streams vo.mp3 + vo-words.json (word-level timing)
+fit-scenes.py     → (director film) each scene's length from its spoken line → fit_duration in scene-plan.json
+make-storyboard.py → (--preview) one still per scene + script → videos/storyboard.html; --check gates the build
 make-captions.py  → captions.ass (karaoke) + captions.srt
 make-auth.mjs     → (if `auth:` set) log in once → auth.json; scripted (creds) | manual (SSO/2FA)
-build-scenes.sh   → record each scene by type; pin to `duration:` if set; cached per scene
+build-scenes.sh   → record each scene by type (blender: render-blender.py); pin to `duration:` or fit_duration; cached per scene
 autofit.py        → (if `scenes.autofit`) adjust speedup so video holds the voiceover
 assemble.sh       → normalize + speedup + crossfade N scenes → final-rough.mp4
 make-music.sh     → music.mp3 fitted to final-rough.mp4
@@ -85,7 +92,8 @@ brand.yaml
 ### 5. `mix-final.sh` — Audio mix
 
 - Loads voice + music
-- Voice: `adelay=200|200,volume=1.0,apad` — `apad` is critical to prevent truncation
+- Voice: `adelay=${VOICE_DELAY_MS}|${VOICE_DELAY_MS},volume=1.0,apad`, the delay from
+  `voice.leading_silence` (default 0.2 s); `apad` is critical to prevent truncation
 - Music: `volume=0.45`
 - Sidechain compress music with voice as trigger (music ducks when voice plays)
 - amix with `duration=first` (NOT `longest`, NOT `-shortest` flag — those truncate)
@@ -113,6 +121,11 @@ bash scripts/build.sh --only c2             # re-record scene c2, reuse the rest
 bash scripts/build.sh --no-cache            # re-record every scene
 rm -rf .build && bash scripts/build.sh      # nuclear: start from scratch
 ```
+In a director film `fit_duration` is not part of the cache key: when a `say:` line changes,
+the cached clip is refit (retimed or trimmed) to the new length, not re-recorded. A
+`blender` scene's key also covers its shot script, the `.py` files beside it, the kit files
+in `blender/`, `frames` and `samples`, so editing any of them re-renders the shot.
+`build.sh --preview` records nothing and leaves the cache as it is.
 
 ## Where time is spent
 
@@ -144,6 +157,12 @@ demo-video/
 │   ├── fetch-music.py          ← CC0 track fetch + sha256 cache (music/manifest.yaml)
 │   ├── verify-final.py         ← post-mux gate: duration, audio, white flash, captions per scene
 │   ├── plan-scenes.py          ← resolves scene sequence
+│   ├── cards.py                ← card templates for html_mockup `card:` scenes
+│   ├── say_plan.py             ← director film: scene length from its spoken line
+│   ├── fit-scenes.py           ← director film: fit_duration per scene after make-vo.py
+│   ├── make-storyboard.py      ← build.sh --preview storyboard + the --check gate
+│   ├── shot-still.mjs          ← one still of a page for the storyboard
+│   ├── render-blender.py       ← blender scenes: frames or a storyboard still
 │   ├── build-scenes.sh
 │   ├── assemble.sh
 │   ├── mix-final.sh

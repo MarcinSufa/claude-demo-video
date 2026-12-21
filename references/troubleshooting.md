@@ -4,6 +4,9 @@
 
 ### White flash mid-video
 
+`verify-final.py` fails only on bright runs shorter than 1 s (`FLASH_MAX_S`); a bright
+stretch of 1 s or longer is a light screen, not a flash, and is ignored.
+
 **Most likely:** Playwright captured a white pre-CSS frame in `endcards.mp4` or `graph.mp4`.
 
 **Fix:**
@@ -16,7 +19,7 @@
 **Most likely:** audio mix used `-shortest` or `duration=longest` is broken by sidechain.
 
 **Fix in `mix-final.sh`:**
-- Voice filter must have `apad` AFTER volume: `[1:a]adelay=200|200,volume=1.0,apad,asplit=...`
+- Voice filter must have `apad` AFTER volume: `[1:a]adelay=${VOICE_DELAY_MS}|${VOICE_DELAY_MS},volume=1.0,apad,asplit=...` (the delay comes from `voice.leading_silence`, default 0.2 s)
 - amix must use `duration=first` (music = 60s, so output = 60s)
 - Output `-t` flag must equal VIDEO duration, not auto
 

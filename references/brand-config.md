@@ -176,7 +176,8 @@ verify:
 `verify-final.py` runs after the mux: duration equals the rough cut within 0.5 s,
 an audio stream exists and is not silent where the narration ends, no frame is
 brighter than both `white_threshold` and the file median plus `flash_margin`
-(so a light-themed app passes while a one-off white frame fails), and the
+(so a light-themed app passes while a one-off white frame fails; a bright run of
+1 s or longer counts as a light screen and is ignored, `FLASH_MAX_S` in the script), and the
 captions are printed next to each scene.
 
 ### `backdrop`

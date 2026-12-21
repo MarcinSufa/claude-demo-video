@@ -45,6 +45,10 @@ music:
 
 For **real UI / feature demos**, use scene objects in `sequence` (or `custom_scenes`).
 
+A `sequence` item with `say:` makes the film a director film: each scene carries its own
+line of narration and its length follows that line. Keys (`say`, `note`, `fit`, `card`),
+card templates, `blender` shots and the storyboard are in `references/director.md`.
+
 ## Scene types
 
 ### `browser_capture` — record a real running app
@@ -146,6 +150,28 @@ from `mockups/example.html` (scaffolded by `init`). The recorder injects your
 `palette.bg` before first paint, so a mockup that forgets an inline background won't
 record as a white flash. The recorder keeps the page repainting and re-records once if
 the first frame is still blank white.
+
+### `card:` on `html_mockup`: a built-in card instead of a source file
+
+```yaml
+- type: html_mockup
+  card: problem          # title | problem | metric | evidence | cta
+  title: "Orders arrive by phone"
+  body: "Dispatch types each one in by hand."
+```
+apply-brand renders the card to `.build/card-<N>.html` and records it like any mockup.
+Fields per template: `references/director.md`.
+
+### `blender` (3D shot rendered by Blender)
+
+```yaml
+- type: blender
+  script: shots/problem.py   # relative to the brand.yaml folder
+  samples: 48                # optional, default 48
+  pct: 100                   # optional render scale, default 100
+```
+Needs Blender on PATH. The shot script builds its scene on `blender/dvkit.py`; contract
+and a skeleton shot in `references/director.md`.
 
 ### Warming up real routes (`browser_capture`)
 
@@ -272,5 +298,7 @@ polished launch film of your **real product UI**, not a terminal mockup.
 - `browser_capture` — ✅ working (record-browser.mjs), `duration:` honored
 - `html_mockup` — ✅ working (same Playwright engine), `duration:` honored
 - `screen_recording` — ✅ working (assemble normalizes any mp4); `duration:` ignored
-  (won't mutate your source file)
+  (won't mutate your source file); in a director film the clip is fit to its `say:` line
+- `blender` — ✅ working (render-blender.py), length from `say:` or `duration:`
+- `html_mockup` with `card:` — ✅ working (cards.py)
 - Custom-arc / `sequence` dispatcher — ✅ wired in build-scenes.sh (any scene count/order)

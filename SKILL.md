@@ -1,10 +1,10 @@
 ---
 name: demo-video
-description: Record a real web app as video, or turn it into a polished ~50s narrated feature film. Quick capture drives a running app (localhost or live) with Playwright from a small scene.json and writes an mp4 with no voiceover or music, to verify a UI change or record a click-through. The full film adds real-UI, HTML-mockup or terminal scenes, free AI voiceover (Edge TTS), karaoke captions, a music bed and brand framing. Use when the user says "record a click-through", "verify UI with video", "make a feature video", "demo video of my app", "record my app with narration", "product launch film", or in Polish "nagraj demo", "nagraj przeklikanie", "zrób film z aplikacji".
-argument-hint: "[capture <scene.json> | init | plan | build | preview]"
+description: Record a real web app as video, or turn it into a polished ~50s narrated feature film. Quick capture drives a running app (localhost or live) with Playwright from a small scene.json and writes an mp4 with no voiceover or music, to verify a UI change or record a click-through. The full film adds real-UI, HTML-mockup or terminal scenes, free AI voiceover (Edge TTS), karaoke captions, a music bed and brand framing. A director film binds one narration line to each scene, shows a storyboard with the real voice before any picture is made, and adds card templates and Blender 3D shots. Use when the user says "record a click-through", "verify UI with video", "make a feature video", "demo video of my app", "record my app with narration", "product launch film", "storyboard the film first", "3D shot in the video", or in Polish "nagraj demo", "nagraj przeklikanie", "zrób film z aplikacji".
+argument-hint: "[capture <scene.json> | init | plan | storyboard | build | preview]"
 ---
 
-# /demo-video — record an app: a quick capture or a ~50s narrated film
+# /demo-video (record an app: a quick capture or a ~50s narrated film)
 
 Two ways to use it:
 
@@ -60,14 +60,15 @@ Open `sheet.png` / `last.png` with the Read tool and confirm the change is on sc
 
 A single `final-framed.mp4` (~50s, 1920×1080) showing **how an application works**:
 your scenes in your order (`browser_capture` of the real app, `html_mockup` for an unbuilt
-feature, `before_after` bug→fix, `screen_recording`, `terminal` via VHS, `diorama`, built-in
-`graph`/`endcards`), free Edge TTS voiceover, karaoke captions readable on light and dark UI,
+feature or a `card:` template, `before_after` bug to fix, `screen_recording`, `terminal` via VHS,
+`diorama`, `blender` 3D shots, built-in `graph`/`endcards`), free Edge TTS voiceover, karaoke captions readable on light and dark UI,
 a music bed ducked under the voice (CC0 library / procedural / your file / none) and brand
 framing. All free tools (ffmpeg, Playwright, VHS, Edge TTS); only the optional PixelLab
 mascot art is paid. The bundled `memory-product-default` arc (7 terminal scenes) is just an
 example; usually you compose scenes around the real app.
 
-Not for 5-minute tutorials (it targets ~50s) or pure motion graphics with no UI, terminal or mockup.
+Not for 5-minute tutorials (it targets ~50s) or pure motion graphics with no UI, terminal or mockup
+(a director film's 3D shots frame the app, they do not replace it).
 
 ## Workflow (full film)
 
@@ -80,13 +81,33 @@ and music, mixes, verifies and frames the video. `check-timing.py` **fails the b
 overruns the video (override: `DEMO_ALLOW_TRUNCATE=1`), and `verify-final.py` blocks on duration
 drift, silent audio or a white flash. Step list and internals: `references/workflow.md`.
 
+## Director film (one line per scene, story agreed before pictures)
+
+Use it for a narrated film where each scene carries its own line, above all one with cards or
+3D shots, so the story is agreed before any picture is made. A film with a mascot or a top-level
+`voiceover:` list keeps the path above. Keys, cards, 3D shots and every storyboard flag:
+`references/director.md`.
+
+1. Interview, at most 5 questions: who watches and where; the one claim the film proves;
+   target length; voice; 3D or not.
+2. After `init`, write `brand.yaml` from `assets/director.example.yaml` with `say:` and `note:`
+   only: no cards, shots or recordings yet (a silent scene gets `duration:`).
+3. `bash scripts/build.sh --preview` (about a minute: voice, fit, stills; records nothing).
+4. Show `videos/storyboard.html` and the printed flags to the user and wait for their OK on
+   the story. Change lines, notes or order and preview again until they give it.
+5. Make the cards (`card:` fields), the 3D shots (copy `blender/examples/*.py` into `shots/`
+   or write one on the kit) and the recordings.
+6. `bash scripts/build.sh --preview` again, show the storyboard, wait for the OK.
+7. `bash scripts/build.sh`. Exit 3 means no storyboard was made for this exact script: go
+   back to step 6. A line that plays outside its scene fails the build and names the scene.
+
 ## Prerequisites
 
 ffmpeg and Node/Playwright are needed for all captures. Full films need Python 3.10+ and pyyaml;
 voice needs edge-tts. VHS is only for terminal scenes. `build.sh` checks prerequisites and prints
 install commands. Full table and venv recipe: `references/setup.md`.
 
-## Configuration — `brand.yaml`
+## Configuration: `brand.yaml`
 
 `init` copies `assets/brand.example.yaml` (fully commented). Top-level keys: `project`,
 `palette`, `logo`, `typography`, `voice`, `music`, `backdrop`, `scenes`, `voiceover`,
@@ -110,39 +131,43 @@ Scene types and options: `references/scene-config.md`.
 
 ## What the agent (Claude) does
 
-1. **Detect intent**. "record / capture / verify this UI" with no narration → Quick capture (above). "init demo-video" → scaffold mode. "build" → pipeline mode. "plan" / "dry run" / "how long will it be" → plan mode (`bash scripts/build.sh --plan`). If unclear, ask which.
+1. **Detect intent**. "record / capture / verify this UI" with no narration → Quick capture (above). A story to agree first, a storyboard, cards or 3D shots → Director film (above). "init demo-video" → scaffold mode. "build" → pipeline mode. "plan" / "dry run" / "how long will it be" → plan mode (`bash scripts/build.sh --plan`). If unclear, ask which.
 
-2. **For `init`** — scaffold `<project>/demo-video/` (the layout `build.sh` expects):
+2. **For `init`**: scaffold `<project>/demo-video/` (the layout `build.sh` expects):
    ```bash
    D=<project>/demo-video; A="${CLAUDE_SKILL_DIR}/assets"
    mkdir -p "$D"/{scripts,templates,mascots,music,mockups}
-   cp "$A"/scripts/* "$D/scripts/"; cp -r "$A"/templates/* "$D/templates/"
+   find "$A/scripts" -maxdepth 1 -type f -exec cp {} "$D/scripts/" \;; cp -r "$A"/templates/* "$D/templates/"
    cp "$A"/mascots/*.json "$D/mascots/"; cp -r "$A"/music/* "$D/music/"     # roster + CC0 manifest
    cp -r "$A/blender" "$D/"                         # 3D shot kit, used only by blender scenes
    cp "$A/brand.example.yaml" "$D/brand.yaml"; cp "$A/mockup.example.html" "$D/mockups/example.html"
    cp "$A/package.example.json" "$D/package.json"   # Playwright installs HERE, not in a parent
    ```
    - Mascot wanted: pick the best-fit roster character, `mascot_brand.remap_palette` it to the brand colors, write `mascot.json` next to `brand.yaml` (`references/mascot.md`).
-   - Interview (3-5 questions: product name, URL, voice gender/tone, what each scene shows) and fill in `brand.yaml`.
+   - Interview (3-5 questions: product name, URL, voice gender/tone, what each scene shows) and fill in `brand.yaml`. A director film uses its own interview (Director film, above).
    - Tell the user: "Run `npm install && npx playwright install chromium` in demo-video/, then `/demo-video plan` and `/demo-video build`."
 
-3. **For `build`** — `bash scripts/build.sh` from `demo-video/`. Never run the steps by hand.
+3. **For `build`**: `bash scripts/build.sh` from `demo-video/`. Never run the steps by hand.
    It gates prerequisites arc-aware and STOPs with the install command for anything missing.
    Re-runs reuse unchanged scene clips: `--only <id>` re-records one scene, `--no-cache` all.
+   A director film builds only after a storyboard of the same script (exit 3 otherwise).
    Relay its progress lines; on an error show the ffmpeg/Playwright stderr; most are missing fonts or bad palette syntax (`references/troubleshooting.md`).
 
-3b. **For `plan`** — `bash scripts/build.sh --plan` (~1s, no render; needs only ffmpeg + python3 + pyyaml).
+3b. **For `plan`**: `bash scripts/build.sh --plan` (~1s, no render; needs only ffmpeg + python3 + pyyaml).
    Prints each scene's length, the voiceover length (measured from `.build/vo-words.json` when it
    matches the script, else estimated) and the predicted video length with **PASS/WARN**;
    WARN exits non-zero (narration would be cut). Use it to tune `voiceover`, `duration`, `speedup`.
+   A director film prints `fit: measured` or `fit: estimated` and the fitted scene lengths.
 
-4. **For `preview`** — check for a `cloudflared` binary in the project (offer to download it from
+3c. **For `storyboard`** (director film): `bash scripts/build.sh --preview`, then Director film steps 4 to 7.
+
+4. **For `preview`** (phone review of a built film, not the storyboard): check for a `cloudflared` binary in the project (offer to download it from
    https://github.com/cloudflare/cloudflared/releases/latest, ~50 MB), write a simple `index.html` with a
    `<video>` per output, run `./cloudflared tunnel --url http://localhost:8765` and print the trycloudflare URL.
 
 ## Demo content for features that don't exist yet
 
-**Do NOT add a view to the real codebase just for the recording** — that leaves cruft in
+**Do NOT add a view to the real codebase just for the recording**: that leaves cruft in
 production code. Use an **`html_mockup` scene**: a standalone HTML file in `mockups/` (brand
 palette/fonts), captured by the same Playwright engine. Reserve `browser_capture` for routes
 that genuinely exist.
@@ -158,10 +183,10 @@ that genuinely exist.
 ## Output
 
 After `build` completes, the user has:
-- `videos/final-framed.mp4` — share this on Twitter / LinkedIn / landing page
-- `videos/final-with-captions.mp4` — same but full-screen (no terminal frame)
-- `videos/captions.srt` — upload to YouTube for accessibility / SEO
-- `.build/vo.mp3` — standalone voice track if they want to re-edit in another tool
+- `videos/final-framed.mp4`: share this on Twitter / LinkedIn / landing page
+- `videos/final-with-captions.mp4`: same but full-screen (no terminal frame)
+- `videos/captions.srt`: upload to YouTube for accessibility / SEO
+- `.build/vo.mp3`: standalone voice track if they want to re-edit in another tool
 
 ## Testing & maintenance
 
@@ -170,9 +195,10 @@ drift; `DEMO_STRICT_SCRIPTS=1` makes it fatal.
 
 ## References (read on demand)
 
-- `references/scene-config.md` — every scene type and option (`browser_capture` actions, auth, `duration`, `clip`, autofit). Read when writing `scenes:` or a quick-capture scene.json beyond the minimal example.
-- `references/brand-config.md` — full `brand.yaml` schema, voices, music, and VO writing principles (short sentences, ~115 wpm). Read when filling in `brand.yaml` or writing the voiceover.
+- `references/director.md`: director film keys, picture table, card templates, 3D shot kit, storyboard flags. Read when a scene has `say:`, `card:` or `type: blender`.
+- `references/scene-config.md`: every scene type and option (`browser_capture` actions, auth, `duration`, `clip`, autofit). Read when writing `scenes:` or a quick-capture scene.json beyond the minimal example.
+- `references/brand-config.md`: full `brand.yaml` schema, voices, music, and VO writing principles (short sentences, ~115 wpm). Read when filling in `brand.yaml` or writing the voiceover.
 - `references/setup.md`: install table, PEP 668 venv recipe, and Python resolution. Read when setting up or troubleshooting prerequisites.
-- `references/workflow.md` — what each pipeline step does, caching, file map, vendored scripts. Read when a step fails or before editing a script.
-- `references/troubleshooting.md` — white flashes, sync drift, audio truncation, browser build/library errors. Read when a build or capture misbehaves.
-- `references/gotchas.md`, `references/before-after.md`, `references/diorama.md`, `references/mascot.md` — see *Special scenes* above for when.
+- `references/workflow.md`: what each pipeline step does, caching, file map, vendored scripts. Read when a step fails or before editing a script.
+- `references/troubleshooting.md`: white flashes, sync drift, audio truncation, browser build/library errors. Read when a build or capture misbehaves.
+- `references/gotchas.md`, `references/before-after.md`, `references/diorama.md`, `references/mascot.md`: see *Special scenes* above for when.

@@ -186,6 +186,9 @@ scenes:
   #   terminal         — built-in terminal scene (hero|input|amnesia|recall|agent:N)
   #   graph            — built-in knowledge-graph scene
   #   endcards         — built-in branded end cards
+  #   blender          (3D shot from a Python script run by Blender; director films)
+  # A sequence item with say: (its narration line) and note: makes a director film:
+  # see assets/director.example.yaml and references/director.md.
   #
   # before_after — show a task's BEFORE (the bug) next to its AFTER (the fix).
   #   Each half is a clip path / { source } / or a browser_capture spec { url, actions, auth }.
