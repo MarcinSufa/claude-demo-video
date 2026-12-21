@@ -15,6 +15,10 @@ sys.path.insert(0, SCRIPTS)
 
 import say_plan as sp  # noqa: E402
 
+_ab_spec = importlib.util.spec_from_file_location("apply_brand_gate", os.path.join(SCRIPTS, "apply-brand.py"))
+ab = importlib.util.module_from_spec(_ab_spec)
+_ab_spec.loader.exec_module(ab)
+
 _PATH = os.path.join(SCRIPTS, "make-storyboard.py")
 _spec = importlib.util.spec_from_file_location("make_storyboard_gate", _PATH)
 ms = importlib.util.module_from_spec(_spec)
@@ -48,6 +52,21 @@ class PreviewSha(unittest.TestCase):
             change(edited)
             self.assertNotEqual(sp.preview_sha(base), sp.preview_sha(edited))
         self.assertEqual(sp.preview_sha(base), sp.preview_sha({**base, "palette": {"bg": "#000000"}}))
+
+
+    def test_a_card_text_edit_changes_the_sha_and_a_palette_edit_does_not(self):
+        subs, _ = ab.build_substitutions({})
+
+        def compiled(title, bg="#0a0705"):
+            brand = {"palette": {"bg": bg},
+                     "scenes": {"sequence": [
+                         {"type": "html_mockup", "card": "title", "fields": {"title": title}, "say": "One."},
+                         {"type": "html_mockup", "source": "mockups/a.html", "say": "Two."}]}}
+            return ab.runtime_config(brand, dict(subs), {})
+
+        base = sp.preview_sha(compiled("One order, one truck"))
+        self.assertNotEqual(base, sp.preview_sha(compiled("One order, two trucks")))
+        self.assertEqual(base, sp.preview_sha(compiled("One order, one truck", bg="#000000")))
 
 
 class Check(unittest.TestCase):
