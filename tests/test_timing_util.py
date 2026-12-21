@@ -25,7 +25,7 @@ class SpeechEndSeconds(unittest.TestCase):
 
 class CheckAlignment(unittest.TestCase):
     def test_flags_overrun_as_not_ok(self):
-        # The Asistel bug: 52.8s of speech in a 42.9s video → punchline cut.
+        # Speech longer than the video: 52.8s of speech in a 42.9s video → punchline cut.
         ok, msg = timing_util.check_alignment(52.8, 42.9)
         self.assertFalse(ok)
         self.assertIn("42.9", msg)
@@ -46,7 +46,7 @@ class CheckAlignment(unittest.TestCase):
 
 
 class PredictVideoSeconds(unittest.TestCase):
-    def test_matches_validated_asistel_model(self):
+    def test_matches_validated_speech_rate_model(self):
         # Appendix fixture: Sigma raw 51.44s, speedup 1.15, 4 scenes (3 crossfades @0.6)
         # -> 51.44/1.15 - 3*0.6 = 42.93s (matched real build output).
         raws = [12.86, 12.86, 12.86, 12.86]  # sums to 51.44

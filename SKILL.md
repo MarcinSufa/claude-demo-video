@@ -151,7 +151,7 @@ that genuinely exist.
 - **`before_after`**: the bug, then the fix, as two labeled clips (sequential or side by side). Read `references/before-after.md` when a scene uses it or the user asks for a bug→fix demo.
 - **`diorama`**: several windows on one canvas, a moving camera, the mascot hopping between them. Read `references/diorama.md` when a scene uses it.
 - **Mascot**: optional animated pixel mascot (`mascot:` in brand.yaml; grid, sprite sheet or paid PixelLab art). Read `references/mascot.md` when the user wants one or a build prints a mascot warning.
-- **Brand names**: a non-English voice reads an English name phonetically (Polish says "Asistel" as "A-śi-stel"). Add a `voice.pronounce` map in brand.yaml (respelling for the voice; captions keep the original).
+- **Brand names**: a non-English voice reads an English name phonetically (e.g. a Polish voice misreads an English product name). Add a `voice.pronounce` map in brand.yaml (respelling for the voice; captions keep the original).
 - **Gotchas**: the bundled scripts already handle white flashes, audio truncation, WordBoundary timing and caption contrast. Read `references/gotchas.md` before editing any script or template by hand.
 
 ## Output

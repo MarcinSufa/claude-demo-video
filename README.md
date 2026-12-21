@@ -70,12 +70,12 @@ See [SKILL.md](./SKILL.md) for the full workflow and [references/scene-config.md
 ## Example — a feature launch for a real app
 
 ```yaml
-project: { name: "Asistel", url: "asistel.io" }
+project: { name: "<your product>", url: "example.com" }
 palette: { bg: "#0b0f14", fg: "#e8eef5", accent: "#5eb0a0" }
 typography: { display: "Fraunces", body: "Inter", mono: "JetBrains Mono" }
 voice:
   voice_id: "en-US-AndrewNeural"     # or pl-PL-MarekNeural, de-DE-..., 100+ voices
-  # pronounce: { Asistel: "Assystel" }  # respell English names for a non-English voice
+  # pronounce: { "<YourBrand>": "<respelling>" }  # respell English names for a non-English voice
 
 scenes:
   speedup: 1.15
@@ -91,7 +91,7 @@ voiceover:
   # ... ~12-15 short lines, ~80 words, ~45s of speech
 
 music: { mode: "library", style: "uplift" }   # or "procedural" | "file" | "none"
-end_cards: { tagline: "Orders, handled.", spec_line: "fast · clear · reliable", url_pill: "asistel.io" }
+end_cards: { tagline: "Orders, handled.", spec_line: "fast · clear · reliable", url_pill: "example.com" }
 ```
 
 Full schema: [references/brand-config.md](./references/brand-config.md) · scene options: [references/scene-config.md](./references/scene-config.md).
