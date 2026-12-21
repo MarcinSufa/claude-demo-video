@@ -148,15 +148,31 @@ def director_lengths(cfg, plan, words=None, wpm=115, leading_offset=0.2, per_lin
     error."""
     items = cfg["scenes"]["sequence"]
     crossfade = float(cfg.get("subs", {}).get("crossfade", "0.6"))
-    lines = say_plan.measured_lines(cfg, words)
-    source = "measured"
-    if lines is None:
-        lines = say_plan.estimate_lines(cfg["voiceover"], wpm, leading_offset, per_line_overhead)
-        source = "estimated"
+    lines, source = director_lines(cfg, words, wpm, leading_offset, per_line_overhead)
     lengths = say_plan.fit(lines, say_plan.scene_specs(items, crossfade), crossfade)
     for entry, length in zip(plan, lengths):
         entry["fit_duration"] = length
     return lengths, source
+
+
+def director_lines(cfg, words, wpm, leading_offset, per_line_overhead):
+    """(lines, "measured" | "estimated"): the voice file's lines when it matches
+    this script, else the word-count estimate."""
+    lines = say_plan.measured_lines(cfg, words)
+    if lines is not None:
+        return lines, "measured"
+    return say_plan.estimate_lines(cfg["voiceover"], wpm, leading_offset, per_line_overhead), "estimated"
+
+
+def print_lint(cfg, lengths, lines, measured):
+    crossfade = float(cfg.get("subs", {}).get("crossfade", "0.6"))
+    windows = timing_util.scene_ownership(timing_util.scene_spans(lengths, 1.0, crossfade), crossfade)
+    target = cfg.get("project", {}).get("target_seconds")
+    found = say_plan.lint(cfg["scenes"]["sequence"], lines, [w["end"] - w["start"] for w in windows],
+                          float(target) if target else None, measured)
+    print("  lint:" if found else "  lint: clean")
+    for scene, message in found:
+        print(f"    {'film' if scene is None else f'scene {scene + 1}'}: {message}")
 
 
 def measured_vo(cfg, path="vo-words.json"):
@@ -226,8 +242,9 @@ def main():
     n = len(plan)
     fit_note = None
     if cfg.get("director"):
+        words = load_words()
         try:
-            _, fit_source = director_lengths(cfg, plan, load_words(), wpm, leading_offset, per_line_overhead)
+            lengths, fit_source = director_lengths(cfg, plan, words, wpm, leading_offset, per_line_overhead)
         except ValueError as e:
             print(f"\n  fit: {e}\n")
             return 1
@@ -237,6 +254,8 @@ def main():
           f"~{wpm:.0f} wpm ({wpm_source})")
     if fit_note:
         print(f"  {fit_note}")
+        lines, _ = director_lines(cfg, words, wpm, leading_offset, per_line_overhead)
+        print_lint(cfg, lengths, lines, fit_source == "measured")
     print()
     print(f"  {'scene':<22} {'type':<16} {'raw dur':>9} {'~final':>9}")
     print(f"  {'-'*22} {'-'*16} {'-'*9} {'-'*9}")

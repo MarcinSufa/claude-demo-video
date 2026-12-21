@@ -18,7 +18,7 @@ from `assets/director.example.yaml`.
 ## Narration
 
 - One line per scene: the line says what the picture shows while it shows it.
-- At most 3 words per second (the storyboard flags faster lines).
+- At most 3 words per second (the lint flags faster lines). Budget and beats: `references/script-writing.md`.
 - Every scene over 2.5 s speaks. A silent scene is a breath (a title card), not a pause in the story.
 - Spell numbers and symbols out when they stand alone: a line the voice returns no
   word times for stops `make-vo.py` with the scene number.
@@ -178,17 +178,36 @@ the cache says it is current; the middle frame of a `screen_recording` source; a
 Playwright screenshot of an `html_mockup` or card; one `blender` frame; else a
 placeholder, with a `preview: no still for <id> (<reason>)` line in the build output.
 
-Flags, on the time a scene owns the picture (printed under the storyboard line and shown on the page):
+Flags per scene: the lint (below) on the measured voice, plus two checks of the files:
 
 | Flag | What to do |
 |---|---|
-| `fast: X words per second` (over 3.0) | Shorten the line, or split it over two scenes. |
-| `silent for X s` (over 2.5 s, not `endcards`) | Give the scene a `say:` line, or shorten its `duration:`. |
-| `long: X s` (over 12 s) | Split the scene in two, each with its own line. |
 | `retime: ... limit 0.5x to 4.0x` | Cut the recording closer to its line, lengthen the line, or set `fit: trim`. |
 | `missing: <file>` | The `source:` does not exist yet. Fine on the first preview; record or write it before the build. |
 
 A missing shot script gets a placeholder and a `shot script not found` line, not a flag.
+
+## Lint
+
+One rule set (`say_plan.lint`), printed in two places: `bash scripts/build.sh --plan`
+under `lint:` (`scene N:` or `film:` first), and the storyboard (per scene on the page,
+`<scene id>:` or `film:` in the build output). Lint never stops a build; the storyboard is
+the gate. Times are the seconds a scene owns the picture.
+
+| Message | Rule | What to do |
+|---|---|---|
+| `silent for X s` | over 2.5 s with no line, not `endcards` | Give the scene a `say:` line, or shorten its `duration:`. |
+| `fast: X words per second` | over 3.0, measured voice only | Shorten the line, or split it over two scenes. |
+| `long: X s` | over 12 s; `(estimated)` before a voice exists | Split the scene in two, each with its own line. |
+| `long line: X words` | a line over 20 words | Split it into two sentences or two scenes. |
+| `no note: say what is on screen` | no `note:`, and not a card with fields | Add `note:`. |
+| `line and note share no word: check the picture` | no content word in common (small stop-word list, a trailing s, es, ed, ing or e ignored) | Look at the picture; reword the note or change the picture. A heuristic, not proof. |
+| `film is X s, target Y s` | over 15 % off `project.target_seconds`; `(estimated)` before a voice exists | Cut or add lines. |
+| `pace is estimated: run --preview for measured pace` | `--plan` without a voice file for this script | Information only. |
+
+Before the first `--preview`, `--plan` guesses 115 words per minute, so an estimated
+length reads long; `--preview` measures the voice and later `--plan` runs use that rate.
+How to write lines that pass: `references/script-writing.md`.
 
 ## Gate and build checks
 

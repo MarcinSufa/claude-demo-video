@@ -86,13 +86,23 @@ drift, silent audio or a white flash. Step list and internals: `references/workf
 
 Use it for a narrated film where each scene carries its own line, above all one with cards or
 3D shots, so the story is agreed before any picture is made. A film with a mascot or a top-level
-`voiceover:` list keeps the path above. Keys, cards, 3D shots and every storyboard flag:
-`references/director.md`.
+`voiceover:` list keeps the path above. Keys, cards, 3D shots and the lint:
+`references/director.md`. How to write the script: `references/script-writing.md` (read it first).
 
-1. Interview, at most 5 questions: who watches and where; the one claim the film proves;
-   target length; voice; 3D or not.
-2. After `init`, write `brand.yaml` from `assets/director.example.yaml` with `say:` and `note:`
-   only: no cards, shots or recordings yet (a silent scene gets `duration:`).
+1. Ask these five questions in one message, once (a missing answer gets the default in
+   `references/script-writing.md`; never ask a second round):
+   1. Who watches it, and where (a call, a page, a social feed)?
+   2. What should they do after watching?
+   3. How long (30, 60, 90 s)?
+   4. The one thing the viewer must remember.
+   5. What real material exists (app recordings, a live URL, screenshots, numbers with a source)?
+
+   Do not ask about the voice or 3D: decide them, state them in the plan, the user overrides in one line.
+2. After `init`, write `brand.yaml` from `assets/director.60s.example.yaml` (or the shorter
+   `assets/director.example.yaml`) by `references/script-writing.md`: five beats (hook,
+   problem, solution, proof, close), about 2.5 words per second, `say:` and `note:` on every
+   scene, a picture type per scene. No shots or recordings yet (a silent scene gets `duration:`).
+   Run `bash scripts/build.sh --plan` and fix what its `lint:` lines name (no voice is made).
 3. `bash scripts/build.sh --preview` (about a minute: voice, fit, stills; records nothing).
 4. Show `videos/storyboard.html` and the printed flags to the user and wait for their OK on
    the story. Change lines, notes or order and preview again until they give it.
@@ -214,7 +224,8 @@ drift; `DEMO_STRICT_SCRIPTS=1` makes it fatal.
 
 ## References (read on demand)
 
-- `references/director.md`: director film keys, picture table, card templates, 3D shot kit, storyboard flags, an ElevenLabs-voiced director film. Read when a scene has `say:`, `card:` or `type: blender`.
+- `references/script-writing.md`: the five questions, the five beats, the word budget, the picture per scene, the self-check and the lint messages. Read before writing the `say:` lines of a director film.
+- `references/director.md`: director film keys, picture table, card templates, 3D shot kit, the lint, an ElevenLabs-voiced director film. Read when a scene has `say:`, `card:` or `type: blender`.
 - `references/scene-config.md`: every scene type and option (`browser_capture` actions, auth, `duration`, `clip`, autofit). Read when writing `scenes:` or a quick-capture scene.json beyond the minimal example.
 - `references/brand-config.md`: full `brand.yaml` schema, voices (Edge TTS, ElevenLabs), music, cost gate details, and VO writing principles (short sentences, ~115 wpm). Read when filling in `brand.yaml` or writing the voiceover.
 - `references/setup.md`: install table, PEP 668 venv recipe, and Python resolution. Read when setting up or troubleshooting prerequisites.

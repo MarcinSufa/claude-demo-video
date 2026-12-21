@@ -30,10 +30,6 @@ PREVIEW = "preview.json"
 GATE = ("No storyboard for this script. Run: bash scripts/build.sh --preview, "
         "show videos/storyboard.html to the user, and build after their OK.")
 
-FAST_WPS = 3.0
-SILENT_SECONDS = 2.5
-LONG_SECONDS = 12.0
-
 _nc_spec = importlib.util.spec_from_file_location(
     "normalize_clip", os.path.join(os.path.dirname(os.path.abspath(__file__)), "normalize-clip.py"))
 normalize_clip = importlib.util.module_from_spec(_nc_spec)
@@ -63,21 +59,14 @@ def scene_rows(plan, items, lines, crossfade, source_info=None):
     info = source_info or {}
     spans = timing_util.scene_spans([float(e["fit_duration"]) for e in plan], 1.0, crossfade)
     windows = timing_util.scene_ownership(spans, crossfade)
+    lint = say_plan.lint(items, lines, [w["end"] - w["start"] for w in windows])
     rows = []
     for i, (entry, item, window) in enumerate(zip(plan, items, windows)):
         own = [ln for ln in lines if ln.get("scene") == i]
         words = sum(len(str(ln["text"]).split()) for ln in own)
         spoken = sum(float(ln["line_end"]) - float(ln["line_start"]) for ln in own)
-        wps = words / spoken if spoken > 0 else None
-        owned = window["end"] - window["start"]
         ref = _ref(item)
-        flags = []
-        if wps is not None and wps > FAST_WPS:
-            flags.append(f"fast: {wps:.1f} words per second")
-        if not own and entry["type"] != "endcards" and owned > SILENT_SECONDS:
-            flags.append(f"silent for {owned:.1f} s")
-        if owned > LONG_SECONDS:
-            flags.append(f"long: {owned:.1f} s")
+        flags = [message for scene, message in lint if scene == i]
         source = info.get(entry["id"], {})
         if entry.get("fit") == "speed" and source.get("seconds"):
             try:
@@ -94,7 +83,7 @@ def scene_rows(plan, items, lines, crossfade, source_info=None):
             "start": window["start"],
             "end": window["end"],
             "lines": [str(ln["text"]) for ln in own],
-            "wps": wps,
+            "wps": words / spoken if spoken > 0 else None,
             "flags": flags,
         })
     return rows
@@ -282,6 +271,8 @@ def main(argv):
     target_note = f" (target {_seconds(float(target))})" if target else ""
     print(f"  storyboard: {len(rows)} scenes, {_seconds(total)}{target_note}")
     flagged = [(r["id"], flag) for r in rows for flag in r["flags"]]
+    owned = [r["end"] - r["start"] for r in rows]
+    flagged += [("film", m) for scene, m in say_plan.lint(items, lines, owned, target) if scene is None]
     for sid, flag in flagged:
         print(f"  {sid}: {flag}")
     if not flagged:

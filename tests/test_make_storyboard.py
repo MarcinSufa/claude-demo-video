@@ -17,8 +17,8 @@ PLAN = [{"id": "s1", "type": "blender", "fit_duration": 4.3, "fit": "trim"},
         {"id": "s2", "type": "html_mockup", "fit_duration": 4.0, "duration": 4.0, "fit": "trim"},
         {"id": "s3", "type": "html_mockup", "fit_duration": 14.2, "fit": "trim"}]
 ITEMS = [{"type": "blender", "script": "shots/problem.py", "note": "two trucks arrive", "say": "..."},
-         {"type": "html_mockup", "source": "mockups/title.html", "duration": 4.0},
-         {"type": "html_mockup", "source": "mockups/t.html", "say": "..."}]
+         {"type": "html_mockup", "source": "mockups/title.html", "duration": 4.0, "note": "title card"},
+         {"type": "html_mockup", "source": "mockups/t.html", "say": "...", "note": "Zażółć gęślą jaźń on a page"}]
 LINES = [{"scene": 0, "line_start": 0.2, "line_end": 3.4,
           "text": "One order, two mixes. The app plans two trucks. The customer wants one. Nobody noticed it."},
          {"scene": 2, "line_start": 7.7, "line_end": 9.7, "text": "Zażółć gęślą jaźń."}]
@@ -51,7 +51,7 @@ class SceneRows(unittest.TestCase):
 
     def test_missing_sources_and_bad_retimes_are_flags_not_errors(self):
         plan = [{"id": "s1", "type": "screen_recording", "fit_duration": 4.0, "fit": "speed"}, PLAN[2]]
-        items = [{"type": "screen_recording", "source": "footage/flow.mp4", "say": "..."}, ITEMS[2]]
+        items = [{"type": "screen_recording", "source": "footage/flow.mp4", "say": "...", "note": "the app flow"}, ITEMS[2]]
         lines = [{"scene": 0, "line_start": 0.2, "line_end": 2.2, "text": "Here is the flow."},
                  {**LINES[1], "scene": 1}]
         info = {"s1": {"missing": False, "seconds": 20.0}, "s3": {"missing": True, "seconds": None}}
@@ -70,7 +70,7 @@ class SceneRows(unittest.TestCase):
 
     def test_a_retime_inside_the_limits_is_not_flagged(self):
         plan = [{"id": "s1", "type": "screen_recording", "fit_duration": 4.0, "fit": "speed"}, PLAN[2]]
-        items = [{"type": "screen_recording", "source": "footage/flow.mp4", "say": "..."}, ITEMS[2]]
+        items = [{"type": "screen_recording", "source": "footage/flow.mp4", "say": "...", "note": "the app flow"}, ITEMS[2]]
         lines = [{"scene": 0, "line_start": 0.2, "line_end": 2.2, "text": "Here is the flow."}]
         r = ms.scene_rows(plan, items, lines, 0.6, {"s1": {"missing": False, "seconds": 6.0}})
         self.assertEqual(r[0]["flags"], [])

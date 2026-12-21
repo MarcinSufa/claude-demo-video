@@ -1,0 +1,100 @@
+# director.60s.example.yaml: a 60 s director film written by the method in
+# references/script-writing.md (five questions, five beats, about 140 words).
+#
+# The answers it was written from:
+#   1. Who and where: operations managers, on a sales call.
+#   2. What next: book a pilot.
+#   3. How long: 60 s.
+#   4. The one thing: every customer knows when their delivery arrives.
+#   5. Material: app recordings of planning, the live map and the arrival message,
+#      and one measured number (calls per day before and after).
+#
+# Beats: hook (scene 1), problem (2, 3), solution (4, 5), proof (6, 7), close (8).
+# Every scene speaks; note: says what is on screen. Recordings under footage/ are
+# yours to make; the cards render from their fields. Run `bash scripts/build.sh --plan`
+# for the lint, then `bash scripts/build.sh --preview` for the voice and the storyboard.
+
+project:
+  name: "Every delivery on time"
+  url: "example.com"
+  target_seconds: 60
+
+palette:
+  bg: "#0b0f14"
+  fg: "#e6e9ee"
+  fg_lo: "#a3abb6"
+  fg_faint: "#6b7480"
+  accent: "#4fb3a9"
+  rule: "#1f2730"
+  end_card_bg: "#121a22"
+
+typography:
+  display: "Newsreader"
+  body: "Geist"
+  mono: "JetBrains Mono"
+
+voice:
+  provider: "edge-tts"
+  voice_id: "en-US-AndrewNeural"
+  rate: "+0%"
+  leading_silence: 0.2
+
+music: { mode: library, style: calm }
+
+scenes:
+  sequence:
+    # Hook: the one thing, in under 4 s.
+    - type: html_mockup
+      card: title
+      note: "Title card: every customer knows when their delivery arrives."
+      say: "Every customer should know when their delivery arrives."
+      fields: { title: "Every delivery on time", subtitle: "A delivery app in sixty seconds" }
+
+    # Problem: what it costs today.
+    - type: html_mockup
+      card: problem
+      note: "Problem card: routes planned on paper, late trucks found by phone."
+      say: ["Today, dispatchers plan routes on paper and by phone.", "When a truck runs late, nobody knows until the customer calls."]
+      fields:
+        label: "Today"
+        title: "Routes on paper, delays found by phone"
+        body: "A late truck is noticed only when the customer calls the office."
+        meta: ["Routes: planned by hand", "Delays: reported by customers"]
+
+    - type: html_mockup
+      source: mockups/call-log.html
+      note: "A call log filling up with customers asking where their order is."
+      say: "So the office spends every morning answering the same question: where is my order?"
+
+    # Solution: what the app does, shown in the real app.
+    - type: screen_recording
+      source: footage/plan-routes.mp4
+      note: "The app plans the day's routes from the orders in one click."
+      say: ["The app builds every route from the day's orders.", "One click, and each driver has a route on their phone."]
+
+    - type: screen_recording
+      source: footage/live-map.mp4
+      note: "Live map: trucks move, one turns amber, its arrival time updates."
+      say: ["On the live map, every truck reports where it is.", "When one runs late, its arrival time updates on its own."]
+
+    # Proof: a number with a source, then the customer's side.
+    - type: html_mockup
+      card: metric
+      note: "Metric card: calls asking where an order is, before and after."
+      say: "In the first month, calls asking where an order is fell from forty a day to six."
+      fields:
+        label: "Where is my order calls, per day"
+        before: { value: "40", caption: "before" }
+        after: { value: "6", caption: "first month" }
+
+    - type: screen_recording
+      source: footage/arrival-message.mp4
+      note: "A phone gets a text: the truck arrives at 10:40."
+      say: "The customer gets a text with the arrival time, before they think to call."
+
+    # Close: what to do next.
+    - type: html_mockup
+      card: cta
+      note: "Closing card: book a pilot, with the web address."
+      say: ["Every delivery on time, and every customer in the know.", "Book a pilot at example dot com, and see it on your own orders."]
+      fields: { title: "Book a pilot", url: "example.com" }
