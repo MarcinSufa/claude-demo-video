@@ -1,0 +1,148 @@
+# Director film 2: script to finished film (0.13.0)
+
+Status: draft, revision 1. Builds on `2026-12-20-director-mode-design.md` (0.11.0) and assumes the 0.12.0 merge (ElevenLabs voice with timestamps, the spend gate, ElevenLabs music) has landed.
+
+## Why
+
+0.11.0 gives the skill the mechanics of a director film: a `say:` line per scene, a fit to the measured voice, a storyboard, card templates and a small Blender kit. What it does not give is the craft around those mechanics. A hand-made reference film (97 s, built outside this repo) shows the gap:
+
+- The script was written by a person. The skill has no method for turning "make me a 60 s film" into five beats and a line per scene, and nothing checks the result before the voice is paid for.
+- Every 3D object in that film (a faceted island, buildings, a crane, a vehicle, a badge, a small robot character) was modeled in code from primitives. The kit has `box`, `cyl`, `cone`, `beam`, but no recipe for a class of object, no way to look at one still before animating, and the render uses AgX, which washed out the brand colors.
+- Before the expensive renders, the author watched the film as stills held for each line with the real voice. The storyboard page is not a film.
+- The mix had short sound effects on word cues, a speed ramp inside the opening 3D shot, and a flat music bed at 13 %, where the skill offers only a ducked bed at 45 %.
+- The director path refuses the mascot.
+
+0.13.0 closes these gaps so that one prompt can end in a film of that kind, and adds a second 3D path (Three.js) for users without Blender.
+
+## What the user gets
+
+1. **A script from five questions** (M1). The skill asks at most five questions, writes the story as `say:` and `note:` lines in `brand.yaml`, picks a picture per scene, and `--plan` lints the script before any voice is made. Usable the day it ships for a 60 s interview film.
+2. **3D objects made to order** (M2). Modeling helpers and object recipes in the Blender kit, a modeling guide, a one-still loop to iterate on a model, optional import of a model file the user supplies, and Standard color.
+3. **An animatic** (M3). `videos/animatic.mp4`: the stills held for each line, the real voice and the music bed, before any scene is rendered.
+4. **Sound effects and speed ramps** (M4). `sfx:` cues on a word or a time; a `ramp:` inside a 3D shot.
+5. **The mascot in a director film** (M5).
+6. **A flat music bed** (M6) beside the ducked one.
+7. **A second 3D path** (M8): a `threejs` scene recorded frame by frame, no Blender needed.
+
+## Pieces
+
+### M1: Script writing
+
+**Interview.** The Director film section of `SKILL.md` replaces its interview with five questions, asked in one message, answered in any order:
+
+1. Who watches it, and where (a call, a page, a social feed)?
+2. What should they do after watching?
+3. How long (30, 60, 90 s)?
+4. The one thing the viewer must remember.
+5. What real material exists (app recordings, a live URL, screenshots, numbers with a source)?
+
+Voice (free Edge TTS or paid ElevenLabs) and 3D are decided by the skill from the answers and stated in the plan; the user overrides in one line. A missing answer gets a stated default, never a second round of questions.
+
+**Story.** `references/script-writing.md` holds the method:
+
+- Five beats in order: hook, problem, solution, proof, close. Each beat is one to three scenes. The hook states the remembered thing or its opposite in under 4 s.
+- Word budget: about 2.5 spoken words per second of film (60 s is about 140 words). The plan divides the budget across beats (hook 10 %, problem 20 %, solution 35 %, proof 20 %, close 15 %).
+- One line per scene, one idea per line, under 20 words, spoken style (numbers as words where the voice would say them).
+- A picture per scene, chosen in this order: a real app recording when the line names something the app does; a card template (`problem`, `metric`, `evidence`, `cta`, `title`) when the line is a claim, a number or a call to action; a 3D shot only when the line describes something that has no screen (a place, a physical process, an abstract flow) and the user agreed to 3D.
+- `note:` says what is on screen in plain words, so the lint and a reviewer can compare line and picture.
+- A self-check before writing the file: read the lines alone (do they tell the story?) and the notes alone (do they show it?).
+
+`assets/director.60s.example.yaml` is a 60 s, eight-scene example written by this method, with generic subject matter.
+
+**Lint.** A pure `say_plan.lint(scenes, lines, target_seconds, measured)` returns a list of `(scene_index, level, message)`. It owns the storyboard flags that today live in `make-storyboard.py` (`FAST_WPS`, `SILENT_SECONDS`, `LONG_SECONDS`, the retime range), so the storyboard and `--plan` print the same list (one rule set, not two). New rules:
+
+| Rule | Level |
+|---|---|
+| Scene over 2.5 s with no `say:` (endcards excepted) | warn |
+| Over 3.0 words per second (measured lines only; on estimated lines `--plan` prints "run --preview for measured pace") | warn |
+| Scene without `note:` (and not a card, whose fields serve as its note) | warn |
+| Line that shares no content word (stop words removed, simple stem) with its note or card fields | warn |
+| Line over 20 words | warn |
+| Total length off `project.target_seconds` by more than 15 % | warn |
+
+Lint never fails the build; the preview gate stays the only stop. The "line matches picture" rule is a heuristic and is meant to make the author look, not to prove a match.
+
+### M2: Making 3D models
+
+The goal is that the skill can model what a script asks for, not that it ships a library of finished models.
+
+- **Kit helpers** (`assets/blender/dvkit.py`, subject-free as today): `sphere`, `ico`, `torus`, `hemisphere`, `bevel(obj, width, segments)`, `array(obj, count, offset)`, `join(objs)`, `smooth(obj, on)`, `jitter_slab(radius, depth, sides, amp, seed)` (a faceted slab from a cylinder whose rim is displaced by a sum of sines), `scatter_free(count, area, min_gap, seed)` (rejection sampling, deterministic), `import_model(path, loc, height)`.
+- **Recipes** (`assets/blender/recipes.py`, new): one function per common object class, built only from kit helpers: `vehicle` (chassis, cab with bevel, glass, lamps with emission, wheels that spin by distance over radius, an optional rotating body part), `building` (a frame of columns per floor and slabs, or a gabled house), `lattice_tower` (diagonal beams, a jib on an empty keyed in rotation), `tree`, `rock`, `tuft`, `badge` (disc, check mark from two boxes, glow, scale pop and bob), `character` (sphere head, hemisphere body, bevelled boxes, arm pivots as empties, hop and wave keys), `island` (`jitter_slab` with soil and grass layers). Each takes a palette and a seed. The kit test that keeps `dvkit.py` free of subject words still holds; `recipes.py` holds the subjects.
+- **Guide** (`references/modeling.md`): for each object class, the primitives it is made of, the proportions that read well at 1920x1080 from an orbiting camera, the materials (Principled roughness, metal, coat, emission; colors through `rgb()`), and the common failure (too many small parts, z fighting, a part hidden by the camera path). A "describe, block out, still, refine, animate" loop.
+- **Still loop.** `render-blender.py --still <scene.json> <out.jpg> [--pct 25]` exists. The guide makes it step 3 of the loop, and adds `--frame N` so a still can be taken at any time in the shot, not only the middle.
+- **Import.** A `blender` scene may list `assets: [models/thing.glb]`. `import_model` loads `.glb`/`.gltf` through the bundled glTF importer and `.blend` objects through `bpy.data.libraries.load`, places the root at `loc` and scales it to `height`. The files listed in `assets:` join the scene cache key (today the key hashes only `*.py`, so a changed model would replay a stale clip). A missing file fails compile with the scene number.
+- **Color.** `render()` defaults to View Transform Standard, look None. `render(view="AgX")` keeps the old look for a shot that wants it. This changes the look of existing blender shots; the change is noted in README.md.
+
+### M3: Animatic
+
+`bash scripts/build.sh --preview --animatic` runs the existing preview (voice, fit, stills, storyboard) and then `make-animatic.py`, which writes `videos/animatic.mp4`:
+
+- One still per scene (the same still the storyboard shows; placeholders become a dark card with the scene number and note, rendered by the existing still shooter), held for the scene's fitted length, joined with the film's crossfade, no zoom or pan.
+- The real voice from the preview, and the music bed from `make-music.sh` in a free mode (`none`, `file`, `library`, `procedural`). An `elevenlabs` music mode in the animatic goes through the spend gate like the full build; with no approval the animatic uses no music and says so.
+- The mix is the same `mix-final.sh` with its input and output paths overridden by environment variables (one mixer, not two).
+- The animatic is not a gate. It never renders a scene and never calls Blender or a browser recording.
+
+### M4: Sound effects and speed ramps
+
+**SFX.** A scene may carry `sfx:` cues:
+
+```yaml
+- card: metric
+  say: "Orders land in four seconds."
+  sfx:
+    - {sound: pop, at: "four"}      # on a word of this scene's line
+    - {sound: chime, at: 1.2}       # seconds from the scene start
+```
+
+- A word cue resolves through `.build/vo-words.json` after the fit; an unknown word or a time past the scene end fails compile with the scene number.
+- The library is four sounds synthesized by `make-sfx.sh` with ffmpeg `lavfi` (chime 1.6 s, click 0.05 s, pop 0.18 s, thud 0.6 s), generated at build time, so there is no audio file in the repo and no licence question. A user file (`sound: sfx/whoosh.wav`) is accepted.
+- `mix-final.sh` places each cue with `adelay` at its absolute time and mixes it at `sfx.volume` (default 0.85) with `amix normalize=0`, before the limiter.
+- ElevenLabs sound generation is not in 0.13.0 (open question 2).
+
+**Speed ramp.** A `blender` or `threejs` scene may carry `ramp:` segments over its own animation, for example `[{frames: [1, 118], seconds: 5.5}, {frames: [119, 192], seconds: 1.9}]`. The renderer renders the source frames once, then retimes each segment to its seconds (frame blending for a slow segment, frame drop for a fast one) and concatenates. The sum of segment seconds must equal the fitted length within one frame, else compile fails and names the scene. A ramp on any other scene type fails compile.
+
+### M5: Mascot in a director film
+
+`apply-brand.py` stops refusing an enabled mascot when the film is a director film. Mascot keyframes gain `at: {scene: 3, word: "orders"}` beside the existing seconds, resolved after the fit against the voice timeline, so a keyframe stays on its word when the voice changes. The overlay runs on `screen_recording`, `html_mockup` and card scenes; a keyframe that lands in a `blender` or `threejs` scene fails compile (the character belongs inside the 3D shot via the `character` recipe, open question 5).
+
+### M6: Music mix option
+
+`music.mix: duck | flat` in `brand.yaml`:
+
+- `duck` (default, unchanged): `music.volume` default 0.45, sidechain compression under the voice.
+- `flat`: no sidechain, `music.volume` default 0.13, fade in 1 s, fade out 2.5 s at the film end.
+
+Both keep loudnorm and the timing gate. `mix-final.sh` also reads `MIX_VIDEO`, `MIX_VO`, `MIX_MUSIC`, `MIX_OUT` (defaults are today's paths) so M3 reuses it.
+
+### M8: Three.js scenes
+
+A `threejs` scene is a page that draws one shot with Three.js and is recorded deterministically, frame by frame:
+
+- The page imports `three.module.min.js` from the same folder and exposes `window.seek(t)` (draw the state at `t` seconds, synchronously) and `window.ready` (a promise that resolves when models and textures are loaded). No `requestAnimationFrame` loop drives time.
+- `record-frames.mjs` (new) opens the page with Playwright at 1920x1080, awaits `ready`, and for `i` in `0..frames-1` calls `seek(i / 30)` and screenshots, then encodes with the same `encode_cmd` the Blender path uses. `frames` comes from `fit-scenes.py` exactly as for `blender` (`round(fit * 30)`), so the fit, `--plan`, the storyboard still (middle frame) and the scene cache work unchanged. The cache key hashes the page, its sibling `*.js` and the files in `assets:`.
+- A starter page and a tiny kit (`assets/three/dvkit.js`: scene, camera orbit, lights, palette, Standard-like color) mirror the Blender kit, so a recipe ported from Blender reads the same.
+- Three.js is vendored, not fetched: `assets/three/three.module.min.js` pinned to one release, with its `LICENSE` (MIT) beside it and the version in `assets/three/VERSION`. The build copies it into `.build/`; no CDN is contacted at build time.
+
+Why a vendored dependency is acceptable here: it is MIT, one file, has no install step and no transitive packages, runs inside the Chromium that Playwright already provides, and removes the largest prerequisite (Blender, several hundred MB to install) for simple shots (icons, flows, diagrams). It is used only when a `threejs` scene exists. Before it ships, one shot is built both ways and compared (open question 1).
+
+## Constraints
+
+- A `brand.yaml` without the new keys builds as in 0.12.0, except the Blender color default (M2), which is noted in README.md.
+- No new Python or npm dependency. One vendored file (Three.js, MIT) with its licence.
+- Blender is checked only when a `blender` scene exists; Node and Playwright only when a scene needs a browser.
+- Paid services only behind the existing spend gate.
+- The repo is public: no private names, logos or local paths in any committed file.
+
+## Out of scope for 0.13.0
+
+- ElevenLabs sound effects generation.
+- A library of finished 3D models.
+- Physics, rigs with bones, or imported animation clips.
+- Realtime recording of WebGL pages.
+- Any Remotion work.
+
+## Acceptance
+
+A. **Rebuild the reference film** (outside the repo, nothing committed): same story, scene count within one, length within 5 %, 3D shots made only with the kit, recipes and Standard color, SFX on the same cues, a speed ramp in the opening shot, a flat bed at 13 %. A side-by-side of five frames and the audio levels goes to the user.
+
+B. **A new film from the first prompt** (outside the repo): a 60 s film about a generic product, from the five questions to the final mp4, with an animatic shown before render. Report model turns and output tokens against the reference effort (853 turns, 494k output tokens).
