@@ -101,7 +101,9 @@ class MeasuredTiming(unittest.TestCase):
     def test_timing_sha_follows_pauses_and_the_voice(self):
         base = sp.timing_sha(A, V)
         self.assertNotEqual(base, sp.timing_sha([{**A[0], "pause_after": 2.4}], V))
-        for change in ({"rate": "+20%"}, {"voice_id": "en-GB-RyanNeural"}, {"leading_silence": 0.5}, {"pronounce": {"CG": "see gee"}}):
+        for change in ({"rate": "+20%"}, {"voice_id": "en-GB-RyanNeural"}, {"leading_silence": 0.5}, {"pronounce": {"CG": "see gee"}},
+                       {"provider": "elevenlabs"}, {"model_id": "eleven_v3"}, {"settings": {"stability": 0.4}},
+                       {"output_format": "mp3_22050_32"}, {"language_code": "pl"}):
             self.assertNotEqual(base, sp.timing_sha(A, {**V, **change}))
 
     def test_measured_lines_only_for_a_matching_complete_file(self):

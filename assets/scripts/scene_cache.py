@@ -1,8 +1,8 @@
-"""scene_cache.py — skip re-capturing unchanged scenes (P0-2).
+"""scene_cache.py: skip re-capturing unchanged scenes (P0-2).
 
 Each scene's clip is cached with a sidecar `<mp4>.spec.sha` holding a hash of its
 plan entry + the contents of its dependent input files (tape / html) + a version
-salt. On rebuild, an unchanged scene is reused — so editing only the voiceover
+salt. On rebuild, an unchanged scene is reused, so editing only the voiceover
 re-runs TTS+mix but skips every capture, and scene durations stay identical
 run-to-run (which is what makes the P0-1/P3-1 timing math exact).
 
@@ -68,7 +68,7 @@ def overlay_key(capture_path, mascot_json_path, timeline):
 
 def dep_files_for(entry):
     """Input files whose CONTENT should bust the cache for this scene type.
-    (browser_capture has none — remote content can't be hashed; use --force.)"""
+    (browser_capture has none, remote content can't be hashed; use --force.)"""
     t = entry.get("type")
     if t == "terminal":
         tape = entry.get("tape")
@@ -85,7 +85,7 @@ def dep_files_for(entry):
     if t == "before_after":
         # Hash the content of each external source clip so replacing a
         # footage/*.mp4 (same path, new content) busts the cache and recomposes.
-        # Capture halves contribute no dep file — their url/actions live in the
+        # Capture halves contribute no dep file: their url/actions live in the
         # entry JSON (already hashed), same as browser_capture.
         deps = []
         for role in ("before", "after"):
@@ -106,6 +106,21 @@ def dep_files_for(entry):
         if kit:
             deps.update(glob.glob(os.path.join(kit, "**", "*.py"), recursive=True))
         return sorted({os.path.normpath(p) for p in deps})
+    if t == "remotion":
+        # Hash every file under remotion/src (+ package.json) so an edit to the
+        # Remotion sources busts the cache the same way a tape/html edit does:
+        # the entry JSON alone (composition name/props) can't see inside them.
+        root = os.environ.get("DEMO_ROOT", "..")
+        remotion_dir = os.path.join(root, "remotion")
+        src_dir = os.path.join(remotion_dir, "src")
+        deps = []
+        for base, _dirs, files in os.walk(src_dir):
+            for fn in files:
+                deps.append(os.path.join(base, fn))
+        package_json = os.path.join(remotion_dir, "package.json")
+        if os.path.exists(package_json):
+            deps.append(package_json)
+        return sorted(p for p in deps if os.path.isfile(p))
     return []
 
 

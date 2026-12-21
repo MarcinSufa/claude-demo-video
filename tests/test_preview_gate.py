@@ -53,6 +53,20 @@ class PreviewSha(unittest.TestCase):
             self.assertNotEqual(sp.preview_sha(base), sp.preview_sha(edited))
         self.assertEqual(sp.preview_sha(base), sp.preview_sha({**base, "palette": {"bg": "#000000"}}))
 
+    def test_a_voice_provider_voice_or_model_change_needs_a_new_storyboard(self):
+        subs, _ = ab.build_substitutions({})
+
+        def compiled(**voice):
+            brand = {"voice": {"provider": "elevenlabs", "voice_id": "v1",
+                               "model_id": "eleven_multilingual_v2", **voice},
+                     "scenes": {"sequence": [{"type": "html_mockup", "source": "mockups/a.html", "say": "One."}]}}
+            return ab.runtime_config(brand, dict(subs), {})
+
+        base = sp.preview_sha(compiled())
+        for change in ({"provider": "edge-tts"}, {"voice_id": "v2"}, {"model_id": "eleven_v3"}):
+            with self.subTest(change=change):
+                self.assertNotEqual(base, sp.preview_sha(compiled(**change)))
+
 
     def test_a_card_text_edit_changes_the_sha_and_a_palette_edit_does_not(self):
         subs, _ = ab.build_substitutions({})

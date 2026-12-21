@@ -1,4 +1,4 @@
-"""Tests for scene_cache — capture caching (P0-2).
+"""Tests for scene_cache: capture caching (P0-2).
 
 cache_key is a deterministic hash of the scene's plan entry + the contents of its
 dependent input files (tape/html) + a version salt. is_fresh decides whether a
@@ -78,6 +78,40 @@ class DepFiles(unittest.TestCase):
             os.environ.pop("DEMO_BLENDER_KIT", None)
             self.assertEqual(scene_cache.dep_files_for({"type": "blender", "script": "/nowhere/shot.py"}),
                              [os.path.normpath("/nowhere/shot.py")])
+
+
+class DepFilesRemotion(unittest.TestCase):
+    def test_hashes_every_file_under_remotion_src_plus_package_json(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = os.path.join(d, "root")
+            remotion = os.path.join(root, "remotion")
+            src = os.path.join(remotion, "src")
+            nested = os.path.join(src, "nested")
+            os.makedirs(nested)
+            open(os.path.join(src, "index.ts"), "w").close()
+            open(os.path.join(nested, "scene.tsx"), "w").close()
+            open(os.path.join(remotion, "package.json"), "w").close()
+            open(os.path.join(remotion, "ignored.txt"), "w").close()
+            os.environ["DEMO_ROOT"] = root
+            try:
+                files = scene_cache.dep_files_for({"type": "remotion"})
+            finally:
+                del os.environ["DEMO_ROOT"]
+        normalized = sorted(os.path.normcase(os.path.abspath(p)) for p in files)
+        expected = sorted(os.path.normcase(os.path.abspath(p)) for p in (
+            os.path.join(src, "index.ts"),
+            os.path.join(nested, "scene.tsx"),
+            os.path.join(remotion, "package.json"),
+        ))
+        self.assertEqual(normalized, expected)
+
+    def test_missing_remotion_dir_returns_empty(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["DEMO_ROOT"] = d
+            try:
+                self.assertEqual(scene_cache.dep_files_for({"type": "remotion"}), [])
+            finally:
+                del os.environ["DEMO_ROOT"]
 
 
 class IsFresh(unittest.TestCase):

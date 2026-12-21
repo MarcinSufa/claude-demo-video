@@ -144,10 +144,14 @@ def check_binding(lines, final_durations, crossfade, tolerance=0.25):
     return messages
 
 
+TIMING_VOICE_KEYS = ("provider", "voice_id", "model_id", "rate", "settings", "output_format",
+                     "language_code", "pronounce", "leading_silence")
+
+
 def timing_sha(voiceover, voice):
     payload = {
         "items": [[it.get("text", ""), it.get("pause_after"), it.get("scene")] for it in voiceover],
-        "voice": {k: voice.get(k) for k in ("voice_id", "rate", "pronounce", "leading_silence")},
+        "voice": {k: voice.get(k) for k in TIMING_VOICE_KEYS},
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 

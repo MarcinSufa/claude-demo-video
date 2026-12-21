@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build-scenes.sh — build every scene mp4 listed in scene-plan.json, by type.
+# build-scenes.sh: build every scene mp4 listed in scene-plan.json, by type.
 # Run from the .build working dir (after apply-brand.py + plan-scenes.py).
 set -e
 cd "$(dirname "$0")"
@@ -14,7 +14,7 @@ fi
 mkdir -p videos
 
 PLAN="scene-plan.json"
-[ -f "$PLAN" ] || { echo "Missing $PLAN — run plan-scenes.py first"; exit 1; }
+[ -f "$PLAN" ] || { echo "Missing $PLAN, run plan-scenes.py first"; exit 1; }
 
 run_vhs() {
   if command -v vhs >/dev/null; then vhs "$1"
@@ -87,7 +87,7 @@ while IFS=$'\t' read -r id type mp4 extra <&3; do
       if [ "$src" != "$mp4" ]; then
         # Mascot retargeted this scene to a build-local clip. Keep the pristine
         # source as the .capture.mp4 sidecar (NOT as $mp4) so the overlay layer
-        # can cache — copying onto $mp4 would clobber the previous overlaid clip
+        # can cache: copying onto $mp4 would clobber the previous overlaid clip
         # and bust the overlay cache on every run.
         cmp -s "$src" "$mp4.capture.mp4" 2>/dev/null || cp "$src" "$mp4.capture.mp4"
         echo "  pristine copy for overlay: $mp4.capture.mp4"
@@ -109,6 +109,24 @@ while IFS=$'\t' read -r id type mp4 extra <&3; do
       done
       "$PY" make-before-after.py ".scene-$id.json" "$mp4"
       rm -f ".scene-$id.json" ".scene-$id-before.json" ".scene-$id-after.json" ;;
+    remotion)
+      # remotion_props -> a generated JSON FILE (Windows quoting-safe), then render
+      # from $DEMO_ROOT/remotion. prereqs.py/build.sh already verified node_modules.
+      # $id is passed as an argv, never interpolated into the python source string
+      # (a scene id with a quote/backslash would otherwise corrupt the script).
+      PROPS_FILE=".remotion-$id.json"
+      echo "$extra" | "$PY" -c "import json,sys;json.dump(json.load(sys.stdin)['remotion_props'],open(sys.argv[1],'w'))" "$PROPS_FILE"
+      REMOTION_DIR="${DEMO_ROOT:-..}/remotion"
+      COMPOSITION=$(echo "$extra" | "$PY" -c "import json,sys;print(json.load(sys.stdin)['composition'])")
+      mkdir -p "$(dirname "$mp4")"
+      # `pwd -W` (Git Bash/MSYS on Windows) gives a Windows-style absolute path;
+      # the Remotion CLI is a Node process and doesn't understand MSYS /c/... paths.
+      # Fall back to plain `pwd` on platforms without -W (Linux/macOS).
+      ABS_BASE="$(pwd -W 2>/dev/null || pwd)"
+      ABS_MP4="$ABS_BASE/$mp4"
+      ABS_PROPS="$ABS_BASE/$PROPS_FILE"
+      (cd "$REMOTION_DIR" && pnpm exec remotion render src/index.ts "$COMPOSITION" "$ABS_MP4" "--props=$ABS_PROPS" --muted --codec=h264)
+      rm -f "$PROPS_FILE" ;;
     diorama)
       # N windows composited on a big canvas + an eased camera tour + the mascot
       # moving window-to-window (composited in canvas space by make-diorama, NOT
@@ -122,7 +140,7 @@ dp = importlib.util.module_from_spec(dps); dps.loader.exec_module(dp)
 e = json.load(open(f".scene-{sid}.json"))
 clips = {}
 for w in e["windows"]:
-    if "capture" in w:                       # a live url window — record it now
+    if "capture" in w:                       # a live url window, record it now
         cap = w["capture"]
         json.dump(cap, open(f".scene-{sid}-{w['id']}.json", "w"))
         subprocess.check_call(["node", "record-browser.mjs", f".scene-{sid}-{w['id']}.json"])
@@ -182,7 +200,7 @@ PY
       "$PY" scene_cache.py overlay-save "$mp4" "$src" mascot.json "$src.mascot.json"
     fi
   elif [ -f "$mp4.capture.mp4" ]; then
-    # Mascot disabled (possibly after a previous overlaid build) — ship pristine.
+    # Mascot disabled (possibly after a previous overlaid build): ship pristine.
     cp "$mp4.capture.mp4" "$mp4"
   fi
 

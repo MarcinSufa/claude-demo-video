@@ -23,6 +23,35 @@ from `assets/director.example.yaml`.
 - Spell numbers and symbols out when they stand alone: a line the voice returns no
   word times for stops `make-vo.py` with the scene number.
 
+### An ElevenLabs voice (paid)
+
+Same `say:` lines, same storyboard, same checks: the with-timestamps alignment
+becomes the per-word times in `vo-words.json`. Put this in `brand.yaml`
+(`rate` is ignored; the key stays in `ELEVENLABS_API_KEY`, never in the file):
+
+```yaml
+voice:
+  provider: elevenlabs
+  voice_id: "<ElevenLabs voice id>"
+  model_id: eleven_multilingual_v2   # or eleven_v3 / eleven_v4
+  leading_silence: 0.2
+  pronounce: { "Acme": "Ack-mee" }   # optional respellings for the voice
+```
+
+Command flow:
+
+1. `bash scripts/build.sh --preview` exits 4 before any voice call and prints
+   `Billed services` (uncached lines and characters; silent scenes cost nothing)
+   and `APPROVAL CODE: <8 hex>`. Show it to the user.
+2. After the user's yes: `bash scripts/build.sh --preview --approve-spend <code>`.
+   The lines are bought, cached under `.tts-cache/elevenlabs/`, and the storyboard is written.
+3. Show `videos/storyboard.html`; after the user's OK: `bash scripts/build.sh`.
+   Unchanged lines come from the cache, so this costs nothing unless
+   `music.mode: elevenlabs`, which is approved here the same way (exit 4, code, `--approve-spend`).
+
+Editing a line, the voice, `voice_id` or `model_id` changes the request: the
+gate asks again for the new lines only, and the storyboard must be made again.
+
 ## Keys on a sequence item
 
 | Key | Meaning |

@@ -3,6 +3,7 @@ source file present, SKILL.md keeps the director order, and the new docs
 carry no em or en dash."""
 import importlib.util
 import os
+import re
 import sys
 import unittest
 
@@ -63,7 +64,7 @@ class DirectorDocs(unittest.TestCase):
         i = [s.index(x) for x in ("Director film", "--preview", "storyboard.html")]
         self.assertEqual(i, sorted(i))
         self.assertIn("references/director.md", s)
-        self.assertNotIn("--approve", s)
+        self.assertIsNone(re.search(r"--approve(?!-spend)", s), "the storyboard has no approve flag; only the spend gate does")
 
     def test_no_dashes_in_new_docs(self):
         for path in (DIRECTOR_DOC, EXAMPLE):

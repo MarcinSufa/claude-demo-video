@@ -1,15 +1,15 @@
-"""scripts_fingerprint.py — detect vendored-script drift.
+"""scripts_fingerprint.py: detect vendored-script drift.
 
 Each project keeps a COPY of the skill's scripts in demo-video/scripts/. When
 the skill updates, a partial re-sync (some files refreshed, others left stale)
-silently runs a mix of old + new scripts and breaks in confusing ways — e.g. a
+silently runs a mix of old + new scripts and breaks in confusing ways, e.g. a
 new build.sh passing `--scale` to an old render-mascot.py that doesn't accept
 it, which fails soft and ships a mascot-less video.
 
 This computes ONE fingerprint over all runtime scripts (line-ending-normalised,
 so it's stable across LF/CRLF and OSes) and compares it to the committed VERSION
 file. The build calls `--check`; if the vendored set is internally inconsistent,
-it warns the user to re-sync — turning a silent breakage into a clear message.
+it warns the user to re-sync, turning a silent breakage into a clear message.
 
   python scripts_fingerprint.py --check <dir>   # exit 0 = consistent, 1 = drift
   python scripts_fingerprint.py --write <dir>   # (re)write <dir>/VERSION  (dev tool)
@@ -23,6 +23,13 @@ import sys
 
 EXTS = (".py", ".sh", ".mjs")
 VERSION_FILE = "VERSION"
+
+# assets/remotion is deliberately NOT fingerprinted here (reverted, review
+# round 1 / A1.6): it's a user-editable template copied opt-in into a
+# scaffolded project (possibly already customized, with its own
+# node_modules), not a 1:1 vendored copy like assets/scripts -- there is no
+# "correct" committed hash to compare a user's edited copy against, so
+# --check would misfire on every legitimate customization.
 
 
 def compute(scripts_dir):
@@ -60,7 +67,7 @@ def main(argv):
         with open(vpath, encoding="utf-8") as f:
             want = f.read().strip()
     except FileNotFoundError:
-        print(f"scripts drift: no VERSION file in {d} — re-copy assets/scripts/* from the skill")
+        print(f"scripts drift: no VERSION file in {d}, re-copy assets/scripts/* from the skill")
         return 1
     if fp == want:
         return 0

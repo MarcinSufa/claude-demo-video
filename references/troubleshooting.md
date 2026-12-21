@@ -77,7 +77,7 @@ If missing, the script was a buggy older version. Re-copy from the skill `assets
 
 Verify:
 ```bash
-grep "scale=.*overlay" scripts/record-frame.mjs    # ffmpeg overlay approach — correct
+grep "scale=.*overlay" scripts/record-frame.mjs    # ffmpeg overlay approach, correct
 grep "recordVideo" scripts/record-frame.mjs        # if present → OLD approach, WRONG
 ```
 
@@ -86,7 +86,7 @@ grep "recordVideo" scripts/record-frame.mjs        # if present → OLD approach
 **Most likely:** music volume set too low, or sidechain ratio too aggressive.
 
 **Fix in `mix-final.sh`:**
-- Music volume: `[2:a]volume=0.45` (not 0.10 or 0.20 — too quiet)
+- Music volume: `[2:a]volume=0.45` (not 0.10 or 0.20, too quiet)
 - Sidechain: `ratio=4` (not 8, that crushes too hard)
 - Skip `loudnorm`, use `alimiter=limit=0.95` for cleaner output
 
@@ -104,7 +104,7 @@ grep "recordVideo" scripts/record-frame.mjs        # if present → OLD approach
 
 ### "Multi-agent" displayed instead of "MULTI-AGENT" in spec line
 
-**Most likely:** spec_line in `brand.yaml` is mixed case. Spec line is auto-uppercased by CSS — values are stored as-is.
+**Most likely:** spec_line in `brand.yaml` is mixed case. Spec line is auto-uppercased by CSS, values are stored as-is.
 
 Just edit `brand.yaml`:
 ```yaml
@@ -118,8 +118,8 @@ CSS handles uppercasing for display.
 **Most likely:** terminal element is 100% opaque or too large, covering the backdrop entirely.
 
 **Fix in `frame.html`:**
-- Terminal `background: rgba(10, 7, 5, 0.86)` — 86% opaque, lets backdrop bleed
-- Terminal width 1400px (out of 1920 viewport) — leaves 260px breathing room on sides
+- Terminal `background: rgba(10, 7, 5, 0.86)`, 86% opaque, lets backdrop bleed
+- Terminal width 1400px (out of 1920 viewport), leaves 260px breathing room on sides
 - `mask-image: radial-gradient(...)` fades terminal edges into backdrop
 
 If still no backdrop, check that `videos/backdrop.jpg` exists and is readable by the python http server (test: `curl -I http://localhost:8765/videos/backdrop.jpg`).
@@ -162,6 +162,57 @@ The browser's system libraries are missing. With root: `sudo npx playwright inst
 Without root, extract the packages somewhere and point `LD_LIBRARY_PATH` at their `usr/lib/x86_64-linux-gnu`.
 Live browser tests skip with this missing-library reason until Chromium's dependencies are installed.
 
+### Build refuses with "APPROVAL CODE" and exit 4
+
+**Cause:** `voice.provider: elevenlabs` or `music.mode: elevenlabs` has an uncached
+line/track and no matching `DEMO_APPROVE_SPEND`, this is the cost gate working as
+designed, not a bug. See *Cost-gate protocol* in SKILL.md.
+
+**Fix:** run `bash scripts/build.sh --plan`, read the `Billed services` block, get
+explicit approval, then re-run with `--approve-spend <the printed code>`. A stale
+code (from before a script/config edit changed the request) is refused again: re-run `--plan` to get the current one.
+
+### Build refuses citing "voiceover_sha" or "music_cfg_sha" mismatch
+
+**Cause:** the approval record (`.build/.spend-approved.json`) only covers the
+EXACT voiceover script / music config it was approved against. Editing
+`brand.yaml`'s `voiceover:` or `music:` (anything except `music.volume`)
+after running `spend-gate check` but before the real build invalidates that
+approval on purpose, otherwise an edit made after approval could ride the
+old yes.
+
+**Fix:** re-run `bash scripts/build.sh --plan`, review the new `Billed
+services` block (it reflects the edit), and re-approve with the new code.
+
+### Build refuses citing a "stale or unrecognized .spend-approved.json"
+
+**Cause:** `.build/.spend-approved.json` existed but wasn't something
+`spend-gate.py` itself wrote (unreadable, or missing every field it expects),
+e.g. left over from an interrupted write, a hand-edited file, or an old
+pre-upgrade format. `check` removes it and refuses once so this is visible,
+rather than silently trusting or silently discarding it.
+
+**Fix:** just run `bash scripts/build.sh --plan` / `check` again, the stale
+file is already gone, and this run computes a fresh approval normally.
+
+### `music.mode: elevenlabs` keeps refusing a retry even with `DEMO_RETRY_REJECTED=1`
+
+**Cause:** a previously rejected track's quarantine is only re-billable when
+the *approval record* carries `retry_rejected: true`, that's set by
+`spend-gate check`, not by the env var alone. Setting `DEMO_RETRY_REJECTED=1`
+only for the build/`make-music-elevenlabs.py` step, without having it set
+when `spend-gate check` last ran, has no effect.
+
+**Fix:** set `DEMO_RETRY_REJECTED=1` and re-run `bash scripts/build.sh --plan`
+so `spend-gate estimate` lists "retry of a rejected music track" as billed,
+then approve and re-run the build with the SAME env var still set.
+
+### `remotion` scene: "Missing: remotion/node_modules"
+
+`assets/remotion` is opt-in, not copied by `init` (its package.json pins a
+NON-MIT-licensed dependency). Copy it once: `assets/remotion` →
+`<project>/demo-video/remotion`, then `cd remotion && pnpm install`.
+
 ### Final video larger than 10 MB
 
 `record-frame.mjs` already encodes at CRF 28 with 96k audio, which keeps on-screen text readable.
@@ -175,9 +226,9 @@ Halving the frame rate (`-r 15`) saves another 10 to 15% but makes crossfades le
 ## Still stuck?
 
 Open the videos in this order and find where it breaks:
-1. `videos/final-rough.mp4` — video only, no audio. Are scenes correct?
-2. `videos/final-with-audio.mp4` — adds audio. Is voice synced?
-3. `videos/final-with-captions.mp4` — adds captions. Are they aligned with voice?
-4. `videos/final-framed.mp4` — adds frame. Is composite right?
+1. `videos/final-rough.mp4`, video only, no audio. Are scenes correct?
+2. `videos/final-with-audio.mp4`, adds audio. Is voice synced?
+3. `videos/final-with-captions.mp4`, adds captions. Are they aligned with voice?
+4. `videos/final-framed.mp4`, adds frame. Is composite right?
 
 The first step where you see the issue tells you which script to debug.

@@ -1,4 +1,4 @@
-"""apply-brand.py — the brand compiler.
+"""apply-brand.py: the brand compiler.
 
 Reads brand.yaml, renders every template in templates/ with {{placeholders}}
 substituted, writes results to .build/, and emits .build/config.json for the
@@ -21,7 +21,53 @@ import say_plan
 try:
     import yaml
 except ImportError:
-    sys.exit("Missing pyyaml — run: pip install --user pyyaml")
+    sys.exit("Missing pyyaml, run: pip install --user pyyaml")
+
+
+# Whole SEGMENTS only (split on snake_case/kebab-case/camelCase boundaries),
+# never a bare substring match -- "tokens" (plural) or "attempts" must not
+# false-positive on "token"/"api". "api"+"key" as ADJACENT segments (covers
+# api_key, apiKey, xi_api_key) is checked separately from the single-word set.
+_SECRET_SEGMENTS = {"secret", "token", "password", "passwd", "pwd", "apikey"}
+_SECRET_ADJACENT_PAIRS = {("api", "key")}
+
+
+def _key_segments(name):
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", str(name))
+    spaced = re.sub(r"[_\-]+", " ", spaced)
+    return [s.lower() for s in spaced.split() if s]
+
+
+def _looks_like_secret_key(name):
+    segs = _key_segments(name)
+    if any(seg in _SECRET_SEGMENTS for seg in segs):
+        return True
+    return any((segs[i], segs[i + 1]) in _SECRET_ADJACENT_PAIRS for i in range(len(segs) - 1))
+
+
+def refuse_secrets(node, path=""):
+    """Refuse any brand.yaml mapping key anywhere that looks like a secret
+    (api_key, apikey, secret, token, password, xi_api_key, matched as whole
+    segments, e.g. "tokens" or "attempts" do NOT match). Never prints the
+    value, only the dotted path, so a pasted-in key is never echoed to
+    stdout. `voice.pronounce` is exempt: its keys are arbitrary brand terms
+    to respell for TTS, not config, and scanning them produces false
+    refusals unrelated to secrets."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            dotted = f"{path}.{k}" if path else str(k)
+            if dotted == "voice.pronounce":
+                continue
+            if _looks_like_secret_key(k):
+                sys.exit(
+                    f"brand.yaml: refusing key '{dotted}' - looks like a secret "
+                    "(matches api_key/apikey/secret/token/password/xi_api_key). "
+                    "Use an environment variable (e.g. ELEVENLABS_API_KEY) instead "
+                    "of brand.yaml.")
+            refuse_secrets(v, dotted)
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            refuse_secrets(v, f"{path}[{i}]")
 
 
 def hex_to_ansi(hex_color):
@@ -36,7 +82,7 @@ def hex_to_ansi(hex_color):
 # Google Fonts css2 is STRICT: requesting an axis a family lacks (e.g. `ital` on Geist,
 # which has no italic) returns HTTP 400 and loads NOTHING. So map each known family to a
 # SAFE axis spec. Display serifs keep `ital` (the wordmark renders italic). Unknown
-# families fall back to no axis (regular only) — never 400s — and are reported so the
+# families fall back to no axis (regular only): never 400s, and are reported so the
 # author can add them here or supply axes.
 FONT_SPECS = {
     # serif / display (italic kept for the end-card wordmark)
@@ -48,7 +94,7 @@ FONT_SPECS = {
     "Cormorant Garamond": "ital,wght@0,400;0,500;1,400",
     "EB Garamond": "ital,wght@0,400;0,500;1,400",
     "Spectral": "ital,wght@0,300;0,400;0,500;1,400",
-    # sans (Geist + Manrope have NO italic — must not request it)
+    # sans (Geist + Manrope have NO italic: must not request it)
     "Geist": "wght@300;400;500;600;700",
     "Manrope": "wght@300;400;500;600;700;800",
     "Inter": "ital,wght@0,300;0,400;0,500;0,600;1,400",
@@ -290,7 +336,7 @@ def build_substitutions(brand):
     )
     if fonts_unknown:
         print(f"WARNING: fonts not in the known axis table (requesting regular weight "
-              f"only — add to FONT_SPECS for italic/weights): {sorted(fonts_unknown)}",
+              f"only, add to FONT_SPECS for italic/weights): {sorted(fonts_unknown)}",
               file=sys.stderr)
 
     return subs, mem
@@ -304,14 +350,16 @@ def main():
     args = ap.parse_args()
 
     if not os.path.exists(args.brand):
-        sys.exit(f"Missing {args.brand} — run /demo-video init or copy assets/brand.example.yaml")
+        sys.exit(f"Missing {args.brand}, run /demo-video init or copy assets/brand.example.yaml")
 
     with open(args.brand, encoding="utf-8") as f:
         brand = yaml.safe_load(f)
 
+    refuse_secrets(brand)
+
     subs, mem = build_substitutions(brand)
 
-    # Render all templates → .build/ (FLATTENED — tapes land alongside html/display.sh
+    # Render all templates → .build/ (FLATTENED: tapes land alongside html/display.sh
     # so VHS `bash display.sh <scene>` resolves from a single working dir)
     os.makedirs(args.out, exist_ok=True)
     rendered = []
@@ -326,7 +374,7 @@ def main():
                 text = f.read()
             out_text, missing = cards.render(text, subs)
             all_missing |= missing
-            # LF newlines — rendered .sh/.tape run in Linux bash (Docker VHS); CRLF breaks them
+            # LF newlines: rendered .sh/.tape run in Linux bash (Docker VHS); CRLF breaks them
             with open(dst, "w", encoding="utf-8", newline="\n") as f:
                 f.write(out_text)
             rendered.append(dst)
@@ -342,7 +390,7 @@ def main():
             f.write(out_text)
         rendered.append(os.path.join(args.out, "display.sh"))
 
-    # Emit scene-data.sh — bash-sourceable content for display.sh
+    # Emit scene-data.sh: bash-sourceable content for display.sh
     scenes_cfg = brand.get("scenes", {})
     cli_name = scenes_cfg.get("cli_name", "Claude Code")
     cli_subtitle = scenes_cfg.get("cli_subtitle", "Opus (1M context)")
@@ -376,7 +424,7 @@ def main():
         else:
             line2 += (" " if line2 else "") + w
 
-    scene_data = "#!/usr/bin/env bash\n# Generated by apply-brand.py — do not edit\n"
+    scene_data = "#!/usr/bin/env bash\n# Generated by apply-brand.py, do not edit\n"
     scene_data += f"CLI_NAME='{cli_name}'\n"
     scene_data += f"CLI_SUBTITLE='{cli_subtitle}'\n"
     scene_data += f"WORKDIR='{workdir}'\n"
