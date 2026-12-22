@@ -43,7 +43,7 @@ RATE = _voice.get("rate", "+0%")
 LEADING_OFFSET_SEC = float(_voice.get("leading_silence", 0.2))
 
 # Pronunciation map: respell brand terms for the TTS voice (e.g. a Polish voice
-# reads "Asistel" as "A-si-stel"; respell to "Assystel" for English-ish sound).
+# misreads an English product name; respell it for an English-ish sound).
 # Captions still show the ORIGINAL spelling: we reverse-map the spoken token back.
 # Shared by both providers.
 PRONOUNCE = {str(k): str(v) for k, v in (_voice.get("pronounce") or {}).items()}

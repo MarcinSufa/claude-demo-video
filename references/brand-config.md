@@ -311,7 +311,7 @@ voiceover:
 - **Short sentences.** 8-12 words max. Pauses do the work of commas.
 - **Pace ~115 wpm.** Edge TTS at `+0%` is about right; +5% if you want tighter.
 - **Pauses are emotional beats.** `pause_after: 2.0` = "let it land".
-- **Last line = thesis, not CTA.** "Memory that compounds." > "Try ExoVault today!"
+- **Last line = thesis, not CTA.** "Memory that compounds." > "Try MyProduct today!"
 - **Total ~75-90 words** for a 50s video, leaving ~5s outro hold.
 
 ### `end_cards`

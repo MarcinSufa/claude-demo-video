@@ -46,7 +46,7 @@ logo:
       </g>
     </svg>
 
-  # Wordmark split for italic + roman typographic move (e.g. ExoVault → Exo + Vault)
+  # Wordmark split for italic + roman typographic move (e.g. MyProduct → My + Product)
   wordmark_italic: "My"            # part rendered italic light
   wordmark_roman:  "Product"       # part rendered roman medium
   # OR set wordmark_full to skip the split:
@@ -76,10 +76,10 @@ voice:
 
   # Fix mispronounced brand/product names. The voice reads the RESPELLING;
   # captions still show the ORIGINAL. Essential when a non-English voice mangles
-  # an English brand name (e.g. pl-PL voice reads "Asistel" as "A-śi-stel").
+  # an English brand name (e.g. a pl-PL voice misreads an English product name).
   # pronounce:
-  #   Asistel: "Assystel"          # respell so a Polish voice says it English-ish
-  #   ExoVault: "Exo Vault"        # force a space/break
+  #   "<YourBrand>": "<respelling>"  # respell so a Polish voice says it English-ish
+  #   MyProduct: "My Product"      # force a space/break
   #   kubectl: "kube control"      # expand jargon
 
   # provider: "elevenlabs"         # PAID, opt-in: higher fidelity. See the cost-gate

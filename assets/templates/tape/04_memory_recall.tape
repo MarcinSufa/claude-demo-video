@@ -1,4 +1,4 @@
-# SCENE 4: New session, ExoVault auto-loads context (3-phase: empty → loading → loaded)
+# SCENE 4: New session, the product auto-loads context (3-phase: empty → loading → loaded)
 # Duration: ~10s · VO: [1:11–1:21] "New session. No re-introduction needed."
 
 Output "04_memory_recall.mp4"

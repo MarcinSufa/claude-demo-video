@@ -51,7 +51,7 @@ def check_alignment(speech_end, video_dur, tail_margin=1.0, epsilon=0.15):
 
     Returns (ok, message). Not ok when the last spoken word ends more than
     `epsilon` seconds past the end of the video -- i.e. narration would be
-    silently truncated (the Asistel "cut punchline" bug).
+    silently truncated (speech longer than the video cut the last line).
 
     `tail_margin` is advisory: when ok but the gap is tighter than tail_margin,
     the message flags it so the author can add breathing room.
