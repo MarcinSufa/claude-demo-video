@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 _SCRIPTS = os.path.join(os.path.dirname(__file__), "..", "assets", "scripts")
 sys.path.insert(0, _SCRIPTS)
@@ -40,7 +41,7 @@ class BindingFailures(unittest.TestCase):
         self.assertEqual(ct.binding_failures({"lines": lines}, [7.3, 2.5, 4.4, 5.1], 0.6), [])
 
 
-class BindingGate(unittest.TestCase):
+class GateFolder(unittest.TestCase):
     def setUp(self):
         self._cwd = os.getcwd()
         self._tmp = tempfile.TemporaryDirectory()
@@ -61,6 +62,8 @@ class BindingGate(unittest.TestCase):
         with open("scene-plan.json", "w") as f:
             json.dump({"scenes": [{"id": f"c{i}"} for i in range(1, 5)]}, f)
 
+
+class BindingGate(GateFolder):
     def _run(self, durations):
         probed = iter(durations)
 
@@ -119,6 +122,34 @@ class BindingGate(unittest.TestCase):
         code, out = self._run([7.3, 2.5, 4.4, 5.1])
         self.assertEqual(code, 0)
         self.assertIn("WARNING scene alignment", out)
+
+
+class TimelineFilm(GateFolder):
+    """DEMO_TIMELINE=1 (timeline/finish.sh): no scene clips, and the voice may be hours old."""
+
+    def _main(self, video_seconds, timeline=True):
+        self._write(director=True)
+        with open("vo-words.json", "w") as f:
+            json.dump({"lines": [{**ln, "words": [{"text": "x", "start": ln["line_end"] - 0.3, "duration": 0.3}]}
+                                 for ln in L4]}, f)
+        open("film.mp4", "wb").close()
+        old = os.path.getmtime("film.mp4") - 5 * 3600
+        os.utime("vo-words.json", (old, old))
+        out = io.StringIO()
+        with mock.patch.object(ct, "_probe_duration", lambda _: video_seconds), \
+                mock.patch.dict(os.environ, {"DEMO_TIMELINE": "1"} if timeline else {}), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            return ct.main(["check-timing.py", "film.mp4"]), out.getvalue()
+
+    def test_passes_without_scene_clips_and_with_an_old_voice(self):
+        code, out = self._main(16.6)
+        self.assertEqual(code, 0, out)
+
+    def test_a_cut_off_voice_still_fails(self):
+        self.assertEqual(self._main(11.0)[0], 1)
+
+    def test_a_director_film_still_rejects_an_old_voice(self):
+        self.assertEqual(self._main(16.6, timeline=False)[0], 1)
 
 
 if __name__ == "__main__":

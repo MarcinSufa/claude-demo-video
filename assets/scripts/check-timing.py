@@ -9,6 +9,8 @@ mix-final.sh just before the audio mux (where the `-t VIDEO_DUR` cut happens).
 Exit 0 = fits (prints OK). Exit 1 = narration overruns the video.
 Override with env DEMO_ALLOW_TRUNCATE=1 (warns but exits 0).
 In a director film it also exits 1 when a line runs outside its scene.
+DEMO_TIMELINE=1 (timeline/finish.sh) keeps only the overrun check: a timeline film has no
+scene clips, and its voice is often hours older than its picture.
 """
 import json
 import os
@@ -47,7 +49,8 @@ def main(argv):
     video_mtime = os.path.getmtime(video)
     print(f"  timing: loaded {words_abspath} (mtime {words_mtime:.0f})")
     gap = video_mtime - words_mtime
-    if gap > STALE_WORDS_GAP_SECONDS:
+    timeline = os.environ.get("DEMO_TIMELINE") == "1"
+    if gap > STALE_WORDS_GAP_SECONDS and not timeline:
         print(
             f"\n[X] TIMING CHECK FAILED\n"
             f"  {words_abspath} is {gap / 60:.0f} min older than {video} -- "
@@ -65,7 +68,7 @@ def main(argv):
 
     if ok:
         print(f"  timing: {msg}")
-        return _check_scenes(words)
+        return 0 if timeline else _check_scenes(words)
 
     if os.environ.get("DEMO_ALLOW_TRUNCATE") == "1":
         print(f"  timing: {msg}")

@@ -112,6 +112,13 @@ Use it for a narrated film where each scene carries its own line, above all one 
 7. `bash scripts/build.sh`. Exit 3 means no storyboard was made for this exact script: go
    back to step 6. A line that plays outside its scene fails the build and names the scene.
 
+## Timeline film (the produced look)
+
+When the film must look produced (a pitch, a launch) or the user says a director film looks too
+plain: draw it as one HTML timeline rendered frame by frame, with motion tied to spoken words,
+a camera over real screenshots, flow diagrams and live labels on 3D shots. Story, voice and mix stay those
+of the director film; copy `assets/timeline/` into the project and write `film.js`. Read `references/timeline.md` first.
+
 ## Prerequisites
 
 ffmpeg and Node/Playwright are needed for all captures. Full films need Python 3.10+ and pyyaml;
@@ -219,13 +226,14 @@ After `build` completes, the user has:
 
 ## Testing & maintenance
 
-Re-copy all of `assets/scripts/*`, `assets/music/` and `assets/blender/` after every skill update. `build.sh` warns on
+Re-copy all of `assets/scripts/*`, `assets/music/` and `assets/blender/` (and `engine.js`, `render.mjs`, `finish.sh` of `assets/timeline/`) after every skill update. `build.sh` warns on
 drift; `DEMO_STRICT_SCRIPTS=1` makes it fatal.
 
 ## References (read on demand)
 
 - `references/script-writing.md`: the five questions, the five beats, the word budget, the picture per scene, the self-check and the lint messages. Read before writing the `say:` lines of a director film.
 - `references/director.md`: director film keys, picture table, card templates, 3D shot kit, the lint, an ElevenLabs-voiced director film. Read when a scene has `say:`, `card:` or `type: blender`.
+- `references/timeline.md`: the frame-by-frame HTML film: steps, engine calls, capturing real screens, what makes it look produced. Read before a timeline film.
 - `references/scene-config.md`: every scene type and option (`browser_capture` actions, auth, `duration`, `clip`, autofit). Read when writing `scenes:` or a quick-capture scene.json beyond the minimal example.
 - `references/brand-config.md`: full `brand.yaml` schema, voices (Edge TTS, ElevenLabs), music, cost gate details, and VO writing principles (short sentences, ~115 wpm). Read when filling in `brand.yaml` or writing the voiceover.
 - `references/setup.md`: install table, PEP 668 venv recipe, and Python resolution. Read when setting up or troubleshooting prerequisites.

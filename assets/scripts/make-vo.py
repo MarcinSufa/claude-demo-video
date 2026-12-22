@@ -96,32 +96,52 @@ def _pause_only(i, text, pause, scene):
 
 
 # edge-tts provider
+EDGE_PARALLEL = 4
+EDGE_ATTEMPTS = 12
+
+
+async def _edge_line(edge_tts, slots, i, text, pause, scene):
+    """One voiced line. The service at times answers a valid request with no
+    audio; the same request usually works a second later."""
+    path = f"{WORK}/seg_{i:02d}.mp3"
+    async with slots:
+        for attempt in range(1, EDGE_ATTEMPTS + 1):
+            comm = edge_tts.Communicate(apply_pronounce(text), VOICE, rate=RATE, boundary="WordBoundary")
+            audio, words = b"", []
+            try:
+                async for chunk in comm.stream():
+                    if chunk["type"] == "audio":
+                        audio += chunk["data"]
+                    elif chunk["type"] == "WordBoundary":
+                        words.append({
+                            "text": display_word(chunk["text"]),   # caption shows original spelling
+                            "offset_sec": chunk["offset"] / 10_000_000,
+                            "duration_sec": chunk["duration"] / 10_000_000,
+                        })
+                break
+            except edge_tts.exceptions.NoAudioReceived:
+                if attempt == EDGE_ATTEMPTS:
+                    raise
+                print(f"  seg {i:02d}: no audio from the service, attempt {attempt + 1}", flush=True)
+                await asyncio.sleep(1)
+    with open(path, "wb") as f:
+        f.write(audio)
+    print(f"  seg {i:02d}: {len(words)} words - {text[:55]}", flush=True)
+    return _segment(path, text, pause, scene, words)
+
+
 async def gen_segments_edge():
-    """Stream each segment, save audio + collect word boundaries."""
+    """Voice the lines a few at a time; the result keeps the script order."""
     import edge_tts
 
-    segments = []
-    for i, (text, pause, scene) in enumerate(SCRIPT):
+    slots = asyncio.Semaphore(EDGE_PARALLEL)
+
+    async def one(i, text, pause, scene):
         if not text.strip():
-            segments.append(_pause_only(i, text, pause, scene))
-            continue
-        path = f"{WORK}/seg_{i:02d}.mp3"
-        spoken = apply_pronounce(text)            # what the TTS voice reads
-        comm = edge_tts.Communicate(spoken, VOICE, rate=RATE, boundary="WordBoundary")
-        words = []
-        with open(path, "wb") as audio_file:
-            async for chunk in comm.stream():
-                if chunk["type"] == "audio":
-                    audio_file.write(chunk["data"])
-                elif chunk["type"] == "WordBoundary":
-                    words.append({
-                        "text": display_word(chunk["text"]),   # caption shows original spelling
-                        "offset_sec": chunk["offset"] / 10_000_000,
-                        "duration_sec": chunk["duration"] / 10_000_000,
-                    })
-        segments.append(_segment(path, text, pause, scene, words))
-        print(f"  seg {i:02d}: {len(words)} words - {text[:55]}")
-    return segments
+            return _pause_only(i, text, pause, scene)
+        return await _edge_line(edge_tts, slots, i, text, pause, scene)
+
+    return list(await asyncio.gather(*(one(i, *line) for i, line in enumerate(SCRIPT))))
 
 
 APPROVAL_RECORD = ".spend-approved.json"
