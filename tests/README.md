@@ -19,6 +19,8 @@ python3 -m unittest discover -s tests
 | `test_live_browser.py` | Live browser skip/required behavior and shared-library message |
 | `test_record_browser_glow.py` | `record-browser.mjs`: live glow recording and selector integration |
 | `test_record_browser_paint.py` | `record-browser.mjs`: live paint guard keepalive and retry integration |
+| `test_make_vo_edge.py` | `make-vo.py` free voice: script order, retry when the service returns no audio |
+| `test_timeline_kit.py` | `assets/timeline/`: docs and example match the engine; live stills and frames of the example film (set `DEMO_SMOKE_NODE_MODULES`) |
 | `test_build_copy_list.py` | Build and quick-capture script copy lists include their sibling imports (Python stdlib only) |
 | `test_dry_run_plan_measured.py` | `dry-run-plan.measured_vo`: `--plan` prefers a current `vo-words.json` over the word-count estimate |
 | `test_verify_final.py` | `verify-final.py`: duration, audio, white-flash and caption checks (real clips need ffmpeg) |

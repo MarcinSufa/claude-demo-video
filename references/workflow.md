@@ -1,10 +1,15 @@
-# Pipeline workflow — internals
+# Pipeline workflow: internals
 
 `bash scripts/build.sh` runs everything inside `.build/`, in this order:
 `apply-brand.py` (brand.yaml → config + templates) → `plan-scenes.py` (scene-plan.json;
 `--plan` stops here after `dry-run-plan.py`) → mascot frames (if enabled) → the 7 media steps
 below, with `build-scenes.sh` (records every scene by type), the optional auth login and
 `autofit.py` before step 3, and `verify-final.py` before step 7.
+A director film (a `sequence` item has `say:`, see `references/director.md`) adds
+`fit-scenes.py` right after `make-vo.py`, renders `blender` scenes with `render-blender.py`
+and skips `autofit.py`. Before recording, `make-storyboard.py --check` stops the build with
+exit 3 until `bash scripts/build.sh --preview` has made `videos/storyboard.html` for the
+current script.
 Only scene clips are cached (see "Cache behavior"); the other steps re-run on every build.
 
 ```
@@ -12,9 +17,11 @@ apply-brand.py    → compile brand.yaml → .build/ (rendered templates + confi
 plan-scenes.py    → resolve the scene sequence → scene-plan.json   (--plan stops here: dry-run-plan.py)
 render-mascot.py  → mascot sprite frames (if mascot: configured)
 make-vo.py        → Edge TTS streams vo.mp3 + vo-words.json (word-level timing)
+fit-scenes.py     → (director film) each scene's length from its spoken line → fit_duration in scene-plan.json
+make-storyboard.py → (--preview) one still per scene + script → videos/storyboard.html; --check gates the build
 make-captions.py  → captions.ass (karaoke) + captions.srt
 make-auth.mjs     → (if `auth:` set) log in once → auth.json; scripted (creds) | manual (SSO/2FA)
-build-scenes.sh   → record each scene by type; pin to `duration:` if set; cached per scene
+build-scenes.sh   → record each scene by type (blender: render-blender.py); pin to `duration:` or fit_duration; cached per scene
 autofit.py        → (if `scenes.autofit`) adjust speedup so video holds the voiceover
 assemble.sh       → normalize + speedup + crossfade N scenes → final-rough.mp4
 make-music.sh     → music.mp3 fitted to final-rough.mp4
@@ -48,17 +55,31 @@ brand.yaml
 
 ## Step-by-step
 
-### 1. `make-vo.py` — Voiceover via Edge TTS
+### 0. `spend-gate.py`: cost gate (only when a `voice`/`music` provider is paid)
 
-- Reads `brand.yaml` `voice` and `voiceover` sections
-- For each line, streams Edge TTS with `boundary="WordBoundary"` (critical — without this no word timing)
-- Saves per-segment mp3 in `.vo/seg_NN.mp3`
-- Concatenates with `pause_after` silence padding
+Runs right after `plan-scenes.py`, before anything else: `estimate` (plan mode)
+or `check` (build mode). No network I/O ever. See *Cost-gate protocol* in
+SKILL.md for the full agent workflow, this step is what makes it possible
+(cache-key reproduction shared with `make-vo.py`/`make-music-elevenlabs.py`).
+
+### 1. `make-vo.py`: Voiceover
+
+- Reads `brand.yaml` `voice` and `voiceover` sections; dispatches on
+  `voice.provider` (`edge-tts` default, `elevenlabs` paid/opt-in)
+- **edge-tts**: streams with `boundary="WordBoundary"` (critical: without this no word timing)
+- **elevenlabs**: per-line content-addressed cache under `.tts-cache/elevenlabs/`;
+  `elevenlabs_api.alignment_to_words` groups the `with-timestamps` character
+  alignment into the same word-timing shape edge-tts produces
+- Concatenates all segments (either provider) with `pause_after` silence
+  padding via `vo_audio.concat_with_pauses` (sample-rate-matched, so mixed
+  edge-tts/elevenlabs sample rates never desync)
 - Outputs:
-  - `vo.mp3` — final concatenated audio
-  - `vo-words.json` — every word with absolute start time + duration
+  - `vo.mp3`, final concatenated audio
+  - `vo-words.json`: every word with absolute start time + duration, each line's `scene` in a
+    director film, and `timing_sha` (script, pauses and the voice block: provider, voice, model,
+    settings), so a voice change re-measures instead of reusing old timings
 
-### 2. `make-captions.py` — Karaoke ASS + standard SRT
+### 2. `make-captions.py`: Karaoke ASS + standard SRT
 
 - Reads `vo-words.json`
 - Generates `captions.ass` with per-word `\k` highlight codes (centiseconds)
@@ -81,25 +102,31 @@ brand.yaml
   into the per-user cache and verifies its sha256; on any failure it prints a WARNING and
   falls back to the procedural preset of the same mood
 - `mode: procedural`: per-mood chord table, detuned pad plus plucked arpeggio, ffmpeg only
+- `mode: elevenlabs` (paid, opt-in): `make-music-elevenlabs.py` builds sections from
+  the REAL assembled scene spans (`timing_util.scene_spans` over `.normalized/*.mp4`),
+  requests a composed track, runs `ffmpeg silencedetect` on the result, and
+  quarantines + fails the build (no fallback) on a detected dropout, see
+  *Cost-gate protocol* in SKILL.md
 
-### 5. `mix-final.sh` — Audio mix
+### 5. `mix-final.sh`: Audio mix
 
 - Loads voice + music
-- Voice: `adelay=200|200,volume=1.0,apad` — `apad` is critical to prevent truncation
+- Voice: `adelay=${VOICE_DELAY_MS}|${VOICE_DELAY_MS},volume=1.0,apad`, the delay from
+  `voice.leading_silence` (default 0.2 s); `apad` is critical to prevent truncation
 - Music: `volume=0.45`
 - Sidechain compress music with voice as trigger (music ducks when voice plays)
-- amix with `duration=first` (NOT `longest`, NOT `-shortest` flag — those truncate)
+- amix with `duration=first` (NOT `longest`, NOT `-shortest` flag, those truncate)
 - Final loudnorm to -16 LUFS
 - Output: `videos/final-with-audio.mp4`
 
-### 6. `burn-captions.sh` — Burn ASS into video
+### 6. `burn-captions.sh`: Burn ASS into video
 
-- `ffmpeg -vf "subtitles=captions.ass"` — burns karaoke into video pixels
+- `ffmpeg -vf "subtitles=captions.ass"`, burns karaoke into video pixels
 - Output: `videos/final-with-captions.mp4` (51s, ~3 MB)
 
-### 7. `record-frame.mjs` — Terminal-on-desk composite
+### 7. `record-frame.mjs`: Terminal-on-desk composite
 
-- Playwright captures `frame.html?bg=1` as ONE static PNG (no embedded video — that throttles)
+- Playwright captures `frame.html?bg=1` as ONE static PNG (no embedded video, that throttles)
 - ffmpeg overlays `final-with-captions.mp4` onto exact rectangle in PNG
 - Output: `videos/final-framed.mp4` (the deliverable)
 
@@ -113,6 +140,11 @@ bash scripts/build.sh --only c2             # re-record scene c2, reuse the rest
 bash scripts/build.sh --no-cache            # re-record every scene
 rm -rf .build && bash scripts/build.sh      # nuclear: start from scratch
 ```
+In a director film `fit_duration` is not part of the cache key: when a `say:` line changes,
+the cached clip is refit (retimed or trimmed) to the new length, not re-recorded. A
+`blender` scene's key also covers its shot script, the `.py` files beside it, the kit files
+in `blender/`, `frames` and `samples`, so editing any of them re-renders the shot.
+`build.sh --preview` records nothing and leaves the cache as it is.
 
 ## Where time is spent
 
@@ -144,6 +176,12 @@ demo-video/
 │   ├── fetch-music.py          ← CC0 track fetch + sha256 cache (music/manifest.yaml)
 │   ├── verify-final.py         ← post-mux gate: duration, audio, white flash, captions per scene
 │   ├── plan-scenes.py          ← resolves scene sequence
+│   ├── cards.py                ← card templates for html_mockup `card:` scenes
+│   ├── say_plan.py             ← director film: scene length from its spoken line
+│   ├── fit-scenes.py           ← director film: fit_duration per scene after make-vo.py
+│   ├── make-storyboard.py      ← build.sh --preview storyboard + the --check gate
+│   ├── shot-still.mjs          ← one still of a page for the storyboard
+│   ├── render-blender.py       ← blender scenes: frames or a storyboard still
 │   ├── build-scenes.sh
 │   ├── assemble.sh
 │   ├── mix-final.sh
@@ -185,7 +223,7 @@ demo-video/
 Each project keeps a COPY of these scripts in `demo-video/scripts/`. A partial re-sync (some
 files refreshed, others stale) used to fail silently (e.g. a new `build.sh` passing `--scale`
 to an old `render-mascot.py`). `build.sh` fingerprints its scripts against the committed
-`assets/scripts/VERSION` and **warns** if they're inconsistent — re-copy ALL of
+`assets/scripts/VERSION` and **warns** if they're inconsistent, re-copy ALL of
 `assets/scripts/*` to fix. `DEMO_STRICT_SCRIPTS=1` makes drift a hard error instead of a
 warning. After changing any runtime script, refresh the stamp:
 `python3 assets/scripts/scripts_fingerprint.py --write assets/scripts` (a unit test enforces
@@ -195,15 +233,15 @@ it's current). **Migration:** projects scaffolded before this guard existed lack
 
 ## Tests
 
-- **Unit tests** — `python3 -m unittest discover -s tests` (timing/duration, scene cache,
+- **Unit tests**: `python3 -m unittest discover -s tests` (timing/duration, scene cache,
   mascot data/shading/timeline/sources, python resolution, Chromium path override).
-- **Integration smoke** — `bash tests/smoke_build.sh` scaffolds a throwaway project and
+- **Integration smoke**: `bash tests/smoke_build.sh` scaffolds a throwaway project and
   exercises the real pipeline. It always runs a light `--plan` tier (config + scene-plan +
   drift guard); with `node` + `edge-tts` + a Playwright `node_modules` present (or
   `DEMO_SMOKE_NODE_MODULES=/path`) it also does a FULL render and asserts a non-blank video.
   Catches integration breaks unit tests can't (mockups not copied into `.build`, mascot-less
   arg skew, white-flash).
-- **CI** — `.github/workflows/test.yml`: unit tests, shell syntax checks and the `--plan`
+- **CI**: `.github/workflows/test.yml`: unit tests, shell syntax checks and the `--plan`
   smoke tier (with setup-python, and again with no `python` on PATH), plus a full-render
   smoke job.
 
@@ -217,5 +255,5 @@ it's current). **Migration:** projects scaffolded before this guard existed lack
 - **Vendored copies drift.** Each project keeps a copy of the scripts in `demo-video/scripts/`;
   `build.sh` warns when that set is inconsistent (`DEMO_STRICT_SCRIPTS=1` makes it fatal).
   A copy without `scripts/VERSION` predates the guard and skips the check silently:
-  re-copy **all** of `assets/scripts/*` (and `assets/music/`) after every skill update.
+  re-copy **all** of `assets/scripts/*` (and `assets/music/`, `assets/blender/`) after every skill update.
   Details: *Vendored scripts* above.

@@ -2,7 +2,10 @@
 script reads must reach config.json, verify included."""
 import importlib.util
 import os
+import sys
 import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "assets", "scripts"))
 
 
 def _load(name, filename):

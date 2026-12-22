@@ -1,0 +1,22 @@
+<style>
+  .card { padding: 72px 120px; text-align: center; }
+  .pair {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    column-gap: 48px; row-gap: 24px; align-items: center;
+  }
+  .value { font-size: 260px; line-height: 1.05; }
+  .value.after { color: var(--accent); }
+  .caption { font-size: 48px; line-height: 1.25; color: var(--fg-lo); align-self: start; }
+  .caption.after { grid-column: 3; }
+  .arrow { font-size: 120px; color: var(--fg-lo); }
+</style>
+<main class="card">
+  <p class="label fit">{{card_label}}</p>
+  <div class="pair">
+    <div class="value before display fit">{{card_before_value}}</div>
+    <div class="arrow display fit">&rarr;</div>
+    <div class="value after display fit">{{card_after_value}}</div>
+    <p class="caption before fit">{{card_before_caption}}</p>
+    <p class="caption after fit">{{card_after_caption}}</p>
+  </div>
+</main>

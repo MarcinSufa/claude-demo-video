@@ -1,4 +1,4 @@
-"""Tests for scene_cache — capture caching (P0-2).
+"""Tests for scene_cache: capture caching (P0-2).
 
 cache_key is a deterministic hash of the scene's plan entry + the contents of its
 dependent input files (tape/html) + a version salt. is_fresh decides whether a
@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 _PATH = os.path.join(os.path.dirname(__file__), "..", "assets", "scripts", "scene_cache.py")
 _spec = importlib.util.spec_from_file_location("scene_cache", _PATH)
@@ -51,6 +52,32 @@ class DepFiles(unittest.TestCase):
             {"id": "b", "capture": {"url": "http://x", "output": "videos/d1_b.mp4"},
              "x": 0, "y": 0, "w": 1280}]}
         self.assertEqual(scene_cache.dep_files_for(entry), ["footage/a.mp4"])
+
+    def test_blender_hashes_the_shot_its_neighbours_and_the_kit(self):
+        with tempfile.TemporaryDirectory() as d:
+            shots, kit = os.path.join(d, "shots"), os.path.join(d, "kit")
+            for p in (shots, kit, os.path.join(kit, "examples")):
+                os.makedirs(p)
+            names = [os.path.join(shots, "problem.py"), os.path.join(shots, "props.py"),
+                     os.path.join(kit, "dvkit.py"), os.path.join(kit, "examples", "verified.py")]
+            for p in names + [os.path.join(shots, "notes.txt")]:
+                with open(p, "w") as f:
+                    f.write("x = 1\n")
+            entry = {"id": "c1", "type": "blender", "script": names[0].replace("\\", "/")}
+            with mock.patch.dict(os.environ, {"DEMO_BLENDER_KIT": kit}):
+                deps = scene_cache.dep_files_for(entry)
+                self.assertEqual(sorted(os.path.normcase(os.path.normpath(p)) for p in deps),
+                                 sorted(os.path.normcase(os.path.normpath(p)) for p in names))
+                k1 = scene_cache.cache_key(entry, deps)
+                with open(names[2], "w") as f:
+                    f.write("x = 2\n")
+                self.assertNotEqual(k1, scene_cache.cache_key(entry, scene_cache.dep_files_for(entry)))
+
+    def test_blender_without_a_kit_folder_still_hashes_the_shot(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("DEMO_BLENDER_KIT", None)
+            self.assertEqual(scene_cache.dep_files_for({"type": "blender", "script": "/nowhere/shot.py"}),
+                             [os.path.normpath("/nowhere/shot.py")])
 
 
 class IsFresh(unittest.TestCase):
@@ -120,6 +147,15 @@ class TestMascotCacheLayers(unittest.TestCase):
             with open(clip, "wb") as f:
                 f.write(b"v2")
             self.assertNotEqual(k1, scene_cache.overlay_key(clip, mascot, t))
+
+    def test_fit_fields_do_not_change_the_key(self):
+        e = {"id": "s1", "type": "html_mockup", "mp4": "videos/s1.mp4"}
+        self.assertEqual(scene_cache.cache_key(e),
+                         scene_cache.cache_key({**e, "fit_duration": 4.3, "fit": "trim"}))
+
+    def test_blender_frames_change_the_key(self):
+        e = {"id": "s1", "type": "blender", "mp4": "videos/s1.mp4", "frames": 150}
+        self.assertNotEqual(scene_cache.cache_key(e), scene_cache.cache_key({**e, "frames": 180}))
 
     def test_version_bumped(self):
         self.assertEqual(scene_cache.VERSION, "4")

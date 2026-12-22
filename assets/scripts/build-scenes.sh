@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build-scenes.sh — build every scene mp4 listed in scene-plan.json, by type.
+# build-scenes.sh: build every scene mp4 listed in scene-plan.json, by type.
 # Run from the .build working dir (after apply-brand.py + plan-scenes.py).
 set -e
 cd "$(dirname "$0")"
@@ -14,7 +14,7 @@ fi
 mkdir -p videos
 
 PLAN="scene-plan.json"
-[ -f "$PLAN" ] || { echo "Missing $PLAN — run plan-scenes.py first"; exit 1; }
+[ -f "$PLAN" ] || { echo "Missing $PLAN, run plan-scenes.py first"; exit 1; }
 
 run_vhs() {
   if command -v vhs >/dev/null; then vhs "$1"
@@ -87,7 +87,7 @@ while IFS=$'\t' read -r id type mp4 extra <&3; do
       if [ "$src" != "$mp4" ]; then
         # Mascot retargeted this scene to a build-local clip. Keep the pristine
         # source as the .capture.mp4 sidecar (NOT as $mp4) so the overlay layer
-        # can cache — copying onto $mp4 would clobber the previous overlaid clip
+        # can cache: copying onto $mp4 would clobber the previous overlaid clip
         # and bust the overlay cache on every run.
         cmp -s "$src" "$mp4.capture.mp4" 2>/dev/null || cp "$src" "$mp4.capture.mp4"
         echo "  pristine copy for overlay: $mp4.capture.mp4"
@@ -122,7 +122,7 @@ dp = importlib.util.module_from_spec(dps); dps.loader.exec_module(dp)
 e = json.load(open(f".scene-{sid}.json"))
 clips = {}
 for w in e["windows"]:
-    if "capture" in w:                       # a live url window — record it now
+    if "capture" in w:                       # a live url window, record it now
         cap = w["capture"]
         json.dump(cap, open(f".scene-{sid}-{w['id']}.json", "w"))
         subprocess.check_call(["node", "record-browser.mjs", f".scene-{sid}-{w['id']}.json"])
@@ -142,6 +142,10 @@ json.dump(dp.build_plan(e, clips, style, mascot=mascot), open(f".diorama-{sid}.j
 PY
       "$PY" make-diorama.py ".diorama-$id.json" "$mp4"
       rm -f ".scene-$id.json" ".scene-$id"-*.json ".diorama-$id.json" ;;
+    blender)
+      echo "$extra" > ".scene-$id.json"
+      "$PY" render-blender.py ".scene-$id.json" "$mp4"
+      rm -f ".scene-$id.json" ;;
     *)
       echo "  unknown scene type: $type"; exit 1 ;;
   esac
@@ -178,8 +182,22 @@ PY
       "$PY" scene_cache.py overlay-save "$mp4" "$src" mascot.json "$src.mascot.json"
     fi
   elif [ -f "$mp4.capture.mp4" ]; then
-    # Mascot disabled (possibly after a previous overlaid build) — ship pristine.
+    # Mascot disabled (possibly after a previous overlaid build): ship pristine.
     cp "$mp4.capture.mp4" "$mp4"
+  fi
+
+  # Director film: fit the shipped clip to its voice line. The pristine
+  # .capture.mp4 is never fitted, so a changed line re-fits from the original.
+  fit=$(echo "$extra" | "$PY" -c "import json,sys;d=json.load(sys.stdin);print(f\"{d['fit_duration']} {d['fit']}\" if 'fit_duration' in d else '')")
+  if [ -n "$fit" ]; then
+    read -r fit_dur fit_mode <<< "$fit"
+    rc=0
+    { err=$("$PY" normalize-clip.py "$mp4" "$fit_dur" --mode "$fit_mode" 2>&1 >&5) || rc=$?; } 5>&1
+    if [ "$rc" = 3 ]; then
+      echo "scene $id: $err. Shorten the recording or lengthen the line."; exit 1
+    elif [ "$rc" != 0 ]; then
+      echo "$err"; exit 1
+    fi
   fi
 done 3< .scene-rows.tsv
 

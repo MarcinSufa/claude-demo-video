@@ -8,12 +8,16 @@ mix-final.sh just before the audio mux (where the `-t VIDEO_DUR` cut happens).
 
 Exit 0 = fits (prints OK). Exit 1 = narration overruns the video.
 Override with env DEMO_ALLOW_TRUNCATE=1 (warns but exits 0).
+In a director film it also exits 1 when a line runs outside its scene.
+DEMO_TIMELINE=1 (timeline/finish.sh) keeps only the overrun check: a timeline film has no
+scene clips, and its voice is often hours older than its picture.
 """
 import json
 import os
 import subprocess
 import sys
 
+import say_plan
 import timing_util
 
 # A stale vo-words.json loaded here reads as a correct-looking analysis of the
@@ -45,7 +49,8 @@ def main(argv):
     video_mtime = os.path.getmtime(video)
     print(f"  timing: loaded {words_abspath} (mtime {words_mtime:.0f})")
     gap = video_mtime - words_mtime
-    if gap > STALE_WORDS_GAP_SECONDS:
+    timeline = os.environ.get("DEMO_TIMELINE") == "1"
+    if gap > STALE_WORDS_GAP_SECONDS and not timeline:
         print(
             f"\n[X] TIMING CHECK FAILED\n"
             f"  {words_abspath} is {gap / 60:.0f} min older than {video} -- "
@@ -63,16 +68,71 @@ def main(argv):
 
     if ok:
         print(f"  timing: {msg}")
-        _check_scene_alignment(words)
-        return 0
+        return 0 if timeline else _check_scenes(words)
 
     if os.environ.get("DEMO_ALLOW_TRUNCATE") == "1":
         print(f"  timing: {msg}")
         print("  DEMO_ALLOW_TRUNCATE=1 set -- proceeding despite truncation.")
-        _check_scene_alignment(words)
-        return 0
+        return _check_scenes(words)
 
     print(f"\n[X] TIMING CHECK FAILED\n  {msg}\n", file=sys.stderr)
+    return 1
+
+
+def binding_failures(words, final_durations, crossfade):
+    lines = [ln for ln in words.get("lines") or [] if "scene" in ln]
+    if not lines:
+        return []
+    return say_plan.check_binding(lines, final_durations, crossfade)
+
+
+def _director_config():
+    config_path = os.environ.get("DEMO_CONFIG", "config.json")
+    try:
+        with open(config_path, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return cfg if cfg.get("director") else None
+
+
+def _check_scenes(words):
+    """Director films get the hard binding gate, which replaces the warn-only
+    check: that one attributes a line to the scene it starts in, and a fitted
+    line starts on the crossfade edge, where that attribution is a coin flip."""
+    cfg = _director_config()
+    if cfg is None:
+        _check_scene_alignment(words)
+        return 0
+    return _check_binding(words, cfg)
+
+
+def _check_binding(words, cfg):
+    """A line outside its scene fails the build, and so does a scene clip that
+    cannot be probed (no silent skip, unlike the warn-only check)."""
+    plan_path = os.environ.get("DEMO_PLAN", "scene-plan.json")
+    try:
+        with open(plan_path, encoding="utf-8") as f:
+            count = len(json.load(f)["scenes"])
+        durations = []
+        for i in range(1, count + 1):
+            clip = f".normalized/s{i}.mp4"
+            if not os.path.exists(clip):
+                raise FileNotFoundError(f"{clip} not built")
+            durations.append(_probe_duration(clip))
+    except Exception as exc:  # noqa: BLE001 -- any probe failure fails a director film
+        print(f"\n[X] SCENE BINDING CHECK FAILED\n  cannot measure the scene clips: {exc}\n", file=sys.stderr)
+        return 1
+    crossfade = float(cfg.get("subs", {}).get("crossfade", 0.6))
+    failures = binding_failures(words, durations, crossfade)
+    if not failures:
+        lines = sum(1 for ln in words.get("lines") or [] if "scene" in ln)
+        print(f"  timing: scene alignment OK -- {lines} line(s) bound to their scenes "
+              f"across {count} scene clip(s)")
+        return 0
+    print("\n[X] SCENE BINDING CHECK FAILED", file=sys.stderr)
+    for message in failures:
+        print(f"  {message}", file=sys.stderr)
     return 1
 
 

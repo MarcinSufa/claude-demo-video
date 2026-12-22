@@ -21,12 +21,12 @@ class TestScriptsVersion(unittest.TestCase):
     def test_committed_version_is_current(self):
         vpath = os.path.join(SCRIPTS, "VERSION")
         self.assertTrue(os.path.exists(vpath),
-                        "assets/scripts/VERSION missing — run scripts_fingerprint.py --write")
+                        "assets/scripts/VERSION missing, run scripts_fingerprint.py --write")
         with open(vpath, encoding="utf-8") as f:
             committed = f.read().strip()
         self.assertEqual(
             committed, sf.compute(SCRIPTS),
-            "assets/scripts/VERSION is STALE — run:\n"
+            "assets/scripts/VERSION is STALE, run:\n"
             "  python assets/scripts/scripts_fingerprint.py --write assets/scripts")
 
     def test_drift_is_detected(self):
