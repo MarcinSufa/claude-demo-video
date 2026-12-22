@@ -196,8 +196,10 @@ until the user approves that exact request. Cached lines (`.tts-cache/`, `.music
    `Billed services` block and an `APPROVAL CODE: <8 hex>`, or `Billed services: none`.
 2. Show the block to the user and wait for an explicit yes. Never generate or guess a code, and never
    reuse a printed one on your own: a refusal with a code is the gate saying no, not approval.
-3. After the yes, re-run the same command with `--approve-spend <code>`. A script or config edit
-   after approval changes the request, so the build refuses again with a new code.
+3. After the yes, run `bash scripts/build.sh --approve-spend <code>` (a director film's voice:
+   `bash scripts/build.sh --preview --approve-spend <code>`; music for a timeline film:
+   `DEMO_APPROVE_SPEND=<code> bash timeline/finish.sh frames`). `--plan` never spends. A code pays for
+   one order: a script or config edit, or a request already sent, makes the build refuse with a new code.
 
 Record lifecycle, ledger and rejected-track retries: `references/brand-config.md` (Cost gate details).
 

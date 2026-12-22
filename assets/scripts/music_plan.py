@@ -11,6 +11,7 @@ import re
 
 FIRST_STYLES = ["sparse intro", "quiet but continuous"]
 MIDDLE_STYLES = ["steady build", "room for a narrator"]
+MIN_SECTION_MS = 3000
 LAST_STYLES = ["resolve", "sustained final chord", "clean ending"]
 
 _SIL_START = re.compile(r"silence_start:\s*([-\d.]+)")
@@ -24,6 +25,26 @@ def _split_long(name, dur_ms):
     n_parts = math.ceil(dur_ms / 120000)
     base, remainder = divmod(dur_ms, n_parts)
     return [(name, base) for _ in range(n_parts - 1)] + [(name, base + remainder)]
+
+
+def _at_least_minimum(sections):
+    """The API refuses a section under 3000 ms. A short first section joins the
+    next, a short middle one the previous; a short last one keeps its place (the
+    final chord) with time borrowed from its neighbour, or joins it."""
+    merged = []
+    for i, (name, dur) in enumerate(sections):
+        if merged and merged[-1][1] < MIN_SECTION_MS:
+            merged[-1] = (name, merged[-1][1] + dur)
+        elif merged and dur < MIN_SECTION_MS and i < len(sections) - 1:
+            merged[-1] = (merged[-1][0], merged[-1][1] + dur)
+        else:
+            merged.append((name, dur))
+    if len(merged) > 1 and merged[-1][1] < MIN_SECTION_MS:
+        (prev_name, prev_dur), (name, dur) = merged[-2:]
+        left = prev_dur + dur - MIN_SECTION_MS
+        merged[-2:] = ([(prev_name, left), (name, MIN_SECTION_MS)] if left >= MIN_SECTION_MS
+                       else [(prev_name, prev_dur + dur)])
+    return merged
 
 
 def sections_from_spans(spans, total_s, local_styles=None):
@@ -48,26 +69,7 @@ def sections_from_spans(spans, total_s, local_styles=None):
         prev = cut
     raw_sections = list(zip(names, raw_durations_ms))
 
-    # Merge sections shorter than 3000ms into the previous section; the first
-    # merges forward into the next (no predecessor to absorb it into). The
-    # LAST section is never merged away -- dropping it would silently lose the
-    # "final chord" position even when the closing scene is brief.
-    merged = []
-    m = len(raw_sections)
-    i = 0
-    while i < m:
-        name, dur = raw_sections[i]
-        is_last = i == m - 1
-        if dur < 3000 and not is_last and m > 1:
-            if merged:
-                merged[-1] = (merged[-1][0], merged[-1][1] + dur)
-            else:
-                nxt_name, nxt_dur = raw_sections[i + 1]
-                merged.append((nxt_name, dur + nxt_dur))
-                i += 1
-        else:
-            merged.append((name, dur))
-        i += 1
+    merged = _at_least_minimum(raw_sections)
 
     final = []
     for name, dur in merged:
@@ -120,6 +122,20 @@ def music_cfg_sha(music_cfg):
     filtered = {k: v for k, v in (music_cfg or {}).items() if k != "volume"}
     canonical = json.dumps(filtered, sort_keys=True)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def request_sha(cfg, plan_scenes, film_seconds=None):
+    """What a track is composed for, known before the film is assembled. Finds a
+    paid track again without a new approval. Lengths measured or fitted during the
+    build are left out: make-music-elevenlabs.py checks the real plan itself."""
+    order = {
+        "music": music_cfg_sha(cfg.get("music")),
+        "voiceover": cfg.get("voiceover"),
+        "voice": cfg.get("voice"),
+        "scenes": [[s.get(k) for k in ("id", "name", "type", "duration")] for s in plan_scenes],
+        "film_seconds": film_seconds,
+    }
+    return hashlib.sha256(json.dumps(order, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def find_dropouts(silencedetect_stderr, total_s, head=0.5, tail=3.0):

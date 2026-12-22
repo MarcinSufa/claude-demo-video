@@ -28,7 +28,7 @@ the real length exceeds the approved budget (no network call in any case).
 Exits 5 if a track was already rejected for this exact request and the
 approval's retry_rejected flag is not true (no fallback, no re-bill without
 an explicit, re-approved opt-in), or if the newly-fetched track itself has a
-dropout (quarantined; the build fails with no fallback -- an approved paid
+dropout or cannot be played (quarantined; the build fails with no fallback -- an approved paid
 call producing a bad track must be visibly retried, never silently swapped
 for library/procedural).
 """
@@ -88,9 +88,17 @@ def real_spans(cfg, plan_scenes):
     return timing_util.name_scene_spans(plan_scenes, spans)
 
 
-def compute_plan_and_key(cfg, plan_scenes):
+def timeline_spans(seconds):
+    """A timeline film has no assembled scenes: intro, middle, ending."""
+    edge = min(8.0, seconds / 4)
+    if edge < 3:
+        return [("film", 0.0, seconds)]
+    return [("intro", 0.0, edge), ("middle", edge, seconds - edge), ("ending", seconds - edge, seconds)]
+
+
+def compute_plan_and_key(cfg, plan_scenes, film_seconds=None):
     music = cfg.get("music", {})
-    spans = real_spans(cfg, plan_scenes)
+    spans = timeline_spans(film_seconds) if film_seconds else real_spans(cfg, plan_scenes)
     total_s = spans[-1][2] if spans else 0.0
     try:
         sections = music_plan.sections_from_spans(spans, total_s)
@@ -114,13 +122,52 @@ def _rejected_attempts(rejected_dir, cache_key):
     return sorted(glob.glob(os.path.join(rejected_dir, f"{cache_key}*.mp3")))
 
 
-def _next_rejected_path(rejected_dir, cache_key):
+def _quarantine(path, rejected_dir, cache_key):
+    os.makedirs(rejected_dir, exist_ok=True)
     n = len(_rejected_attempts(rejected_dir, cache_key)) + 1
     candidate = os.path.join(rejected_dir, f"{cache_key}-{n}.mp3")
     while os.path.exists(candidate):
         n += 1
         candidate = os.path.join(rejected_dir, f"{cache_key}-{n}.mp3")
+    shutil.move(path, candidate)
     return candidate
+
+
+def compose(root, key, plan, request, total_s, cache_key, cached_path, rejected_dir):
+    """One paid request. Whatever happens after it is sent, the ledger gets its line."""
+    record = {"kind": "music", "cache_key": cache_key, "seconds": round(total_s, 1),
+              "status": "unknown", "character_cost": "unknown"}
+    os.remove(APPROVAL_RECORD)
+    try:
+        audio, headers = elevenlabs_api.music_request(key, plan, **request)
+        record["character_cost"] = elevenlabs_api.character_cost(headers)
+        tmp_path = cached_path + ".tmp"
+        with open(tmp_path, "wb") as f:
+            f.write(audio)
+        probe = subprocess.run([
+            "ffmpeg", "-hide_banner", "-i", tmp_path,
+            "-af", "silencedetect=noise=-45dB:d=1.0", "-f", "null", "-"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        dropouts = music_plan.find_dropouts(probe.stderr, total_s)
+        if probe.returncode != 0 or dropouts:
+            unreadable = probe.returncode != 0
+            record["status"] = "rejected_unreadable" if unreadable else "rejected_dropout"
+            rejected_path = _quarantine(tmp_path, rejected_dir, cache_key)
+            why = "cannot be played" if unreadable else f"has silence dropouts: {dropouts}"
+            print(f"elevenlabs music {why} - quarantined to {rejected_path}. Build failed; "
+                  "no fallback is generated - retry the build.", file=sys.stderr)
+            sys.exit(5)
+        os.replace(tmp_path, cached_path)
+        record["status"] = "success"
+    except elevenlabs_api.ElevenLabsError as e:
+        if not e.maybe_billed:
+            record = None
+        sys.exit(f"elevenlabs music request failed: {e}"
+                 + (" It may have been billed: check your ElevenLabs usage before a new approval."
+                    if e.maybe_billed else ""))
+    finally:
+        if record:
+            elevenlabs_api.ledger_append(root, record)
 
 
 def main():
@@ -134,12 +181,21 @@ def main():
         plan_scenes = json.load(f).get("scenes", [])
     root = os.environ.get("DEMO_ROOT", "..")
 
-    plan, model_id, output_format, seed, cache_key, total_s = compute_plan_and_key(cfg, plan_scenes)
+    film_seconds = float(os.environ.get("DEMO_FILM_SECONDS") or 0) or None
+
+    plan, model_id, output_format, seed, cache_key, total_s = compute_plan_and_key(
+        cfg, plan_scenes, film_seconds)
     cache_dir = os.path.join(root, ".music-cache", "elevenlabs")
     os.makedirs(cache_dir, exist_ok=True)
     cached_path = os.path.join(cache_dir, f"{cache_key}.mp3")
 
+    tracks = elevenlabs_api.track_map(root)
+    request_sha = music_plan.request_sha(cfg, plan_scenes, film_seconds)
     if not os.path.exists(cached_path):
+        # The gate let a composed track through, but the film came out different:
+        # forget it, so that the next check asks for an approval.
+        if tracks.pop(request_sha, None):
+            elevenlabs_api.save_track_map(root, tracks)
         approved = _load_approval()
         budget = (approved or {}).get("music_max_seconds")
         if not approved or budget is None:
@@ -177,7 +233,7 @@ def main():
             names = ", ".join(os.path.basename(p) for p in existing_rejected)
             print(
                 f"a track for this exact request was already rejected (silence "
-                f"dropout): {names}. Not re-billing automatically - set "
+                f"dropout or unplayable): {names}. Not re-billing automatically - set "
                 "DEMO_RETRY_REJECTED=1 and re-run spend-gate to retry, or change "
                 "the request.", file=sys.stderr)
             sys.exit(5)
@@ -188,34 +244,12 @@ def main():
                   "or DEMO_ELEVENLABS_ENV_FILE (or <root>/.env)", file=sys.stderr)
             sys.exit(3)
 
-        audio, headers = elevenlabs_api.music_request(
-            key, plan, model_id=model_id, output_format=output_format, seed=seed)
-        tmp_path = cached_path + ".tmp"
-        with open(tmp_path, "wb") as f:
-            f.write(audio)
+        compose(root, key, plan,
+                {"model_id": model_id, "output_format": output_format, "seed": seed},
+                total_s, cache_key, cached_path, rejected_dir)
 
-        probe = subprocess.run([
-            "ffmpeg", "-hide_banner", "-i", tmp_path,
-            "-af", "silencedetect=noise=-45dB:d=1.0", "-f", "null", "-"],
-            capture_output=True, text=True)
-        dropouts = music_plan.find_dropouts(probe.stderr, total_s)
-        if dropouts:
-            os.makedirs(rejected_dir, exist_ok=True)
-            rejected_path = _next_rejected_path(rejected_dir, cache_key)
-            shutil.move(tmp_path, rejected_path)
-            elevenlabs_api.ledger_append(root, {
-                "kind": "music", "cache_key": cache_key, "status": "rejected_dropout",
-                "character_cost": elevenlabs_api.character_cost(headers)})
-            print(f"elevenlabs music has silence dropouts: {dropouts} - quarantined "
-                  f"to {rejected_path}. Build failed; no fallback is generated - "
-                  "retry the build.", file=sys.stderr)
-            sys.exit(5)
-
-        os.replace(tmp_path, cached_path)
-        elevenlabs_api.ledger_append(root, {
-            "kind": "music", "cache_key": cache_key, "status": "success",
-            "character_cost": elevenlabs_api.character_cost(headers)})
-
+    if tracks.get(request_sha) != cache_key:
+        elevenlabs_api.save_track_map(root, {**tracks, request_sha: cache_key})
     shutil.copyfile(cached_path, args.output)
     print(f"make-music-elevenlabs: -> {args.output} ({total_s:.1f}s, cache {cache_key[:12]})")
 

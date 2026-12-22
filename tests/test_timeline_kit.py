@@ -1,11 +1,13 @@
 """assets/timeline: the example film and the docs use only what the engine exports,
 and (with DEMO_SMOKE_NODE_MODULES pointing at a node_modules that has Playwright)
 the example renders: stills that differ over time, every frame, and a loud stop on a broken film."""
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +15,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 KIT = ROOT / "assets" / "timeline"
 DOC = ROOT / "references" / "timeline.md"
+sys.path.insert(0, str(ROOT / "assets" / "scripts"))
+import say_plan  # noqa: E402
+
+BASH = shutil.which("bash")
 NODE_MODULES = os.environ.get("DEMO_SMOKE_NODE_MODULES")
 LINES = ["Three teams share one order board.",
          "A new order lands, and the driver is picked in one click.",
@@ -97,7 +103,10 @@ class ExampleRenders(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         total = vo_words()["lines"][-1]["line_end"] + 3.6
         frames = sorted(p.name for p in (self.project / "frames").iterdir())
-        self.assertEqual(frames, [f"{i:05d}.jpg" for i in range(-int(-total * 30 // 1))])
+        self.assertEqual(frames, [f"{i:05d}.jpg" for i in range(-int(-total * 30 // 1))] + ["voice.sha256"])
+        self.assertEqual((self.project / "frames" / "voice.sha256").read_text(),
+                         hashlib.sha256(self.words.read_bytes()).hexdigest())
+        self.assertEqual(self.render("film", "frames", "4").returncode, 0)
 
     def test_a_word_that_is_not_spoken_stops_the_render(self):
         film = self.project / "timeline" / "film.js"
@@ -119,6 +128,138 @@ class ExampleRenders(unittest.TestCase):
         keep.write_text("mine")
         self.assertEqual(self.render("film", "frames").returncode, 1)
         self.assertTrue(keep.exists())
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class RenderRefusals(unittest.TestCase):
+    """Refused before a browser starts, so a stub stands in for Playwright."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.project = Path(tmp.name)
+        shutil.copytree(KIT, self.project / "timeline")
+        (self.project / "scripts").mkdir()
+        shutil.copy(ROOT / "assets" / "scripts" / "chromium_launch.mjs", self.project / "scripts")
+        (self.project / ".build").mkdir()
+        (self.project / ".build" / "vo-words.json").write_text(json.dumps(vo_words()), encoding="utf-8")
+        stub = self.project / "node_modules" / "playwright"
+        stub.mkdir(parents=True)
+        (stub / "package.json").write_text('{"name": "playwright", "type": "module", "main": "i.js"}')
+        (stub / "i.js").write_text(
+            "export const chromium = { launch: async () => { throw new Error('stub browser'); } };")
+
+    def film(self, *args):
+        return subprocess.run(["node", "timeline/render.mjs", "film", *args], cwd=self.project,
+                              capture_output=True, text=True, timeout=60)
+
+    def test_a_file_in_place_of_the_folder_is_kept(self):
+        target = self.project / "final.mp4"
+        target.write_bytes(b"mine")
+        self.assertEqual(self.film("final.mp4").returncode, 1)
+        self.assertTrue(target.is_file())
+        self.assertEqual(target.read_bytes(), b"mine")
+
+    def test_a_bad_worker_count_is_refused_before_the_folder_is_emptied(self):
+        frame = self.project / "frames" / "00000.jpg"
+        frame.parent.mkdir()
+        for workers in ("-1", "0", "abc", "1.5"):
+            frame.write_bytes(b"old")
+            r = self.film("frames", workers)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("workers", r.stderr)
+            self.assertTrue(frame.exists(), workers)
+
+    def test_a_failed_film_leaves_no_voice_mark(self):
+        r = self.film("frames")
+        self.assertIn("stub browser", r.stderr)
+        self.assertFalse((self.project / "frames" / "voice.sha256").exists())
+
+
+@unittest.skipUnless(BASH and shutil.which("ffmpeg"), "needs bash and ffmpeg")
+class Finish(unittest.TestCase):
+    VOICE = {"provider": "edge-tts", "leading_silence": 0.2}
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.project = Path(tmp.name)
+        shutil.copytree(KIT, self.project / "timeline")
+        shutil.copytree(ROOT / "assets" / "scripts", self.project / "scripts",
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        self.build = self.project / ".build"
+        self.build.mkdir()
+        self.frames = self.project / "frames"
+        self.frames.mkdir()
+        self.ffmpeg("-f", "lavfi", "-i", "color=c=navy:s=64x36:r=30:d=4", "-start_number", "0",
+                    str(self.frames / "%05d.jpg"))
+        self.ffmpeg("-f", "lavfi", "-i", "sine=frequency=300:duration=3", str(self.build / "vo.mp3"))
+        self.voiceover = [{"text": "One line."}]
+        self.config("none")
+        words = {"lines": [{"text": "One line.", "line_start": 0.2, "line_end": 1.0, "words": [
+            {"text": "One", "start": 0.2, "duration": 0.3}, {"text": "line.", "start": 0.6, "duration": 0.4}]}],
+            "leading_offset": 0.2, "timing_sha": say_plan.timing_sha(self.voiceover, self.VOICE)}
+        self.words = self.build / "vo-words.json"
+        self.words.write_text(json.dumps(words), encoding="utf-8")
+        (self.build / "scene-plan.json").write_text('{"scenes": [{"id": "a", "type": "title"}]}')
+        self.mark()
+
+    def ffmpeg(self, *args):
+        subprocess.run(["ffmpeg", "-y", "-v", "error", *args], check=True)
+
+    def config(self, music):
+        (self.build / "config.json").write_text(json.dumps({
+            "voice": self.VOICE, "voiceover": self.voiceover, "music": {"mode": music}}), encoding="utf-8")
+
+    def mark(self):
+        (self.frames / "voice.sha256").write_text(hashlib.sha256(self.words.read_bytes()).hexdigest())
+
+    def finish(self, **env):
+        base = {k: v for k, v in os.environ.items()
+                if not k.startswith("DEMO_") and k != "ELEVENLABS_API_KEY"}
+        return subprocess.run([BASH, "timeline/finish.sh", "frames"], cwd=self.project, timeout=300,
+                              env={**base, "PYTHON": sys.executable, **env}, capture_output=True, text=True)
+
+    def encoded(self):
+        return (self.build / "videos" / "final-rough.mp4").exists()
+
+    def test_matching_voice_and_frames_make_a_film(self):
+        r = self.finish()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((self.project / "videos" / "final-timeline.mp4").exists())
+
+    def test_frames_of_another_voice_are_refused_whatever_their_date(self):
+        words = json.loads(self.words.read_text(encoding="utf-8"))
+        words["lines"][0]["words"][1]["start"] = 0.7
+        self.words.write_text(json.dumps(words), encoding="utf-8")
+        os.utime(self.words, (1, 1))
+        r = self.finish()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("render the film again", r.stdout + r.stderr)
+        self.assertFalse(self.encoded())
+
+    def test_frames_of_an_unfinished_render_are_refused(self):
+        (self.frames / "voice.sha256").unlink()
+        self.assertEqual(self.finish().returncode, 1)
+        self.assertFalse(self.encoded())
+
+    def test_a_script_changed_after_the_voice_is_refused(self):
+        self.voiceover = [{"text": "Another line."}]
+        self.config("none")
+        r = self.finish()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--preview", r.stdout + r.stderr)
+        self.assertFalse(self.encoded())
+
+    def test_paid_music_is_approved_before_the_encode(self):
+        self.config("elevenlabs")
+        r = self.finish()
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertFalse(self.encoded())
+        code = re.search(r"APPROVAL CODE: ([0-9a-f]{8})", r.stdout).group(1)
+        r = self.finish(DEMO_APPROVE_SPEND=code)
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn("no API key found", r.stderr)
 
 
 if __name__ == "__main__":

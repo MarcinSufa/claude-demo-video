@@ -15,10 +15,10 @@ directory -- `.build`) -- the single approval record make-vo.py /
 make-music-elevenlabs.py consult. They never recompute or print their own
 approval code: three independent formulas for the same code (spend-gate,
 make-vo, make-music) could disagree the moment TTS+music were both uncached,
-deadlocking approval. Music is approved as a BUDGET (`music_max_seconds`),
-never a specific composition-plan hash -- the real plan can only be built once
-the video is actually assembled, and an unchanged budget must not force
-re-approval on every rebuild.
+deadlocking approval. Music is approved as a BUDGET (`music_max_seconds`) for
+one music config, never a specific composition-plan hash -- the real plan can
+only be built once the video is actually assembled. A track already composed
+for this order (requests.json in the music cache) is not billed again.
 
 Amendment A2: a stale record from a PRIOR build must never silently authorize
 a later, different request. `check` deletes any existing record FIRST, before
@@ -28,7 +28,9 @@ so a failed check always leaves no record at all. The record also carries
 approved against (make-vo.py / make-music-elevenlabs.py refuse on mismatch),
 and `retry_rejected` -- whether DEMO_RETRY_REJECTED=1 was set at check time --
 which is the ONLY thing that authorizes retrying a previously rejected music
-track (the env var alone, read later by make-music, is not enough).
+track (the env var alone, read later by make-music, is not enough). The code
+itself covers the lines, the budget, the music config, the retry and the number
+of requests paid so far, so one code pays for one order.
 """
 import json
 import math
@@ -72,40 +74,39 @@ def tts_estimate(cfg, root):
         key = elevenlabs_api.tts_cache_key(voice_cfg, spoken)
         audio_path = os.path.join(cache_dir, f"{key}.mp3")
         json_path = os.path.join(cache_dir, f"{key}.json")
-        if not (os.path.exists(audio_path) and os.path.exists(json_path)):
+        if key not in uncached_keys and not (os.path.exists(audio_path) and os.path.exists(json_path)):
             uncached_keys.append(key)
             n_chars += len(spoken)
     return {"n_total": len(lines), "n_uncached": len(uncached_keys),
             "characters": n_chars, "uncached_keys": uncached_keys}
 
 
-def _predicted_spans(plan_scenes, cfg):
-    subs = cfg.get("subs", {})
-    speedup = float(subs.get("speedup", 1.2))
-    crossfade = float(subs.get("crossfade", 0.6))
-    durations = [s.get("duration") for s in plan_scenes]
-    if not durations or any(d is None for d in durations):
-        return None
-    spans = timing_util.scene_spans([float(d) for d in durations], speedup, crossfade, plan_scenes)
-    return timing_util.name_scene_spans(plan_scenes, spans)
-
-
-def music_budget_seconds(plan_scenes, music):
-    """A1.1: `music_max_seconds` = predicted film seconds rounded up to 5s when
-    every scene has `duration`, else `music.max_seconds` from brand.yaml, else
-    None (caller refuses). The predicted figure is the RAW SUM of scene
-    durations (not run through speedup/crossfade) -- a deliberately generous
-    upper bound: speedup and crossfade only ever shrink the real film, so this
-    never under-budgets, and it doesn't depend on the estimate's speedup
-    default matching whatever the real build resolves."""
-    durations = [s.get("duration") for s in plan_scenes]
-    if durations and all(d is not None for d in durations):
-        total = sum(float(d) for d in durations)
-        return int(math.ceil(total / 5.0) * 5)
-    explicit = music.get("max_seconds")
+def music_budget_seconds(plan_scenes, cfg, film_seconds=None):
+    """A1.1: `music_max_seconds` = the longest film these scenes can make, rounded
+    up to 5s, or `music.max_seconds` when that is larger or a scene has no
+    `duration`; None when neither is known (caller refuses). Crossfades only
+    shrink the film, a speedup below 1 (scenes.autofit goes down to 0.8) grows it."""
+    lengths = [film_seconds] if film_seconds else [s.get("duration") for s in plan_scenes]
+    budgets = []
+    if lengths and all(d is not None for d in lengths):
+        speedup = float((cfg.get("subs") or {}).get("speedup", 1.2))
+        slowest = 0.8 if (cfg.get("scenes") or {}).get("autofit") else min(1.0, speedup)
+        total = sum(float(d) for d in lengths) / (1.0 if film_seconds else slowest)
+        budgets.append(int(math.ceil(total / 5.0) * 5))
+    explicit = (cfg.get("music") or {}).get("max_seconds")
     if explicit is not None:
-        return int(explicit)
-    return None
+        budgets.append(int(explicit))
+    return max(budgets, default=None)
+
+
+def raw_formats(cfg, music_mode):
+    """Headerless audio the build cannot read back: refused before it is paid for."""
+    used = []
+    if (cfg.get("voice") or {}).get("provider") == "elevenlabs":
+        used.append(cfg["voice"].get("output_format"))
+    if music_mode:
+        used.append(cfg["music"].get("output_format"))
+    return [f for f in used if str(f).startswith(("pcm_", "ulaw_", "alaw_"))]
 
 
 def rejected_tracks(root):
@@ -197,13 +198,30 @@ def main(argv):
         plan_scenes = json.load(f).get("scenes", [])
     root = os.environ.get("DEMO_ROOT", "..")
 
+    # Set by timeline/finish.sh: the voice is made, only the music is still to order.
+    film_seconds = float(os.environ.get("DEMO_FILM_SECONDS") or 0) or None
+
     music = cfg.get("music", {})
     music_mode = music.get("mode") == "elevenlabs" and not voice_only
     retry_env = os.environ.get("DEMO_RETRY_REJECTED") == "1"
 
+    refused = raw_formats(cfg, music_mode)
+    if refused:
+        print(f"output_format {', '.join(refused)} is raw audio the build cannot read back: "
+              "use an mp3_ or opus_ format.", file=sys.stderr)
+        return 4
+
+    track = None
+    if music_mode:
+        sha = music_plan.request_sha(cfg, plan_scenes, film_seconds)
+        track = elevenlabs_api.track_map(root).get(sha)
+    composed = bool(track) and os.path.exists(
+        os.path.join(root, ".music-cache", "elevenlabs", f"{track}.mp3"))
+    music_mode = music_mode and not composed
+
     music_max_seconds = None
     if music_mode:
-        music_max_seconds = music_budget_seconds(plan_scenes, music)
+        music_max_seconds = music_budget_seconds(plan_scenes, cfg, film_seconds)
         if music_max_seconds is None:
             print(
                 "music.mode=elevenlabs needs a predictable length to budget spend: "
@@ -215,14 +233,13 @@ def main(argv):
     rejected = rejected_tracks(root) if music_mode else []
     retry_billed = music_mode and retry_env and bool(rejected)
 
-    tts = tts_estimate(cfg, root)
+    tts = None if film_seconds else tts_estimate(cfg, root)
     uncached_keys = tts["uncached_keys"] if tts else []
     block, billed = billed_block(tts, music_mode, music_max_seconds, retry_billed)
-    music_part = f"music<={music_max_seconds}s" if music_mode else None
-    code = elevenlabs_api.approval_code(uncached_keys, music_part)
-
     voiceover_sha = timing_util.voiceover_sha(cfg.get("voiceover", []))
     music_cfg_sha = music_plan.music_cfg_sha(music)
+    music_part = f"<={music_max_seconds}s {music_cfg_sha} retry={retry_billed}" if music_mode else None
+    code = elevenlabs_api.approval_code(uncached_keys, music_part, elevenlabs_api.ledger_lines(root))
 
     if argv[1] == "estimate":
         print(block)

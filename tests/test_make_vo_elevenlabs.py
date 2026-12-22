@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "assets" / "scripts"
+sys.path.insert(0, str(SCRIPTS))
 
 
 def _load(name, filename):

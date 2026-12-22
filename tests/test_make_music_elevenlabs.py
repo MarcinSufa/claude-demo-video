@@ -4,6 +4,7 @@ needed to build a tiny normalized fixture clip, so the class skips without it.
 Run: python -m unittest discover -s tests
 """
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -36,6 +38,10 @@ class ComputePlanAndKey(unittest.TestCase):
             FFMPEG, "-y", "-v", "error", "-f", "lavfi",
             "-i", "color=c=black:s=64x36:r=10:d=4", "-an",
             str(self.cwd / ".normalized" / "s1.mp4")], check=True)
+        subprocess.run([
+            FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=4",
+            str(self.cwd / "track.mp3")], check=True)
+        self.track = (self.cwd / "track.mp3").read_bytes()
         self._old_cwd = os.getcwd()
         os.chdir(self.cwd)
         elevenlabs_api = _load("elevenlabs_api", "elevenlabs_api.py")
@@ -127,7 +133,7 @@ class ComputePlanAndKey(unittest.TestCase):
 
         with mock.patch.object(
             self.mod.elevenlabs_api, "music_request",
-            return_value=(b"new-track", {}),
+            return_value=(self.track, {}),
         ) as music_request:
             with mock.patch.object(self.mod.music_plan, "find_dropouts", return_value=[]):
                 with mock.patch.object(sys, "argv", ["make-music-elevenlabs.py", "--output", "out.mp3"]):
@@ -135,7 +141,7 @@ class ComputePlanAndKey(unittest.TestCase):
                         self.mod.main()
         music_request.assert_called_once()
         self.assertTrue((self.cwd / "out.mp3").exists())
-        self.assertEqual((self.cwd / "out.mp3").read_bytes(), b"new-track")
+        self.assertEqual((self.cwd / "out.mp3").read_bytes(), self.track)
 
     def test_a2_2_music_cfg_sha_mismatch_refuses_with_no_network_call(self):
         self._approved_config()
@@ -151,6 +157,80 @@ class ComputePlanAndKey(unittest.TestCase):
                         self.mod.main()
         self.assertEqual(caught.exception.code, 4)
         urlopen.assert_not_called()
+
+
+    def _answer(self, body):
+        answer = mock.MagicMock()
+        answer.__enter__.return_value = answer
+        answer.read.return_value = body
+        answer.getheaders.return_value = [("Character-Cost", "40")]
+        return {"return_value": answer}
+
+    def _compose(self, env=None, **urlopen):
+        env = {"DEMO_ROOT": str(self.cwd), "ELEVENLABS_API_KEY": "test-key", **(env or {})}
+        with mock.patch("urllib.request.urlopen", **urlopen) as net:
+            with mock.patch.object(sys, "argv", ["make-music-elevenlabs.py", "--output", "out.mp3"]):
+                with mock.patch.dict(os.environ, env):
+                    try:
+                        self.mod.main()
+                        code = 0
+                    except SystemExit as e:
+                        code = e.code
+        return code, net.call_count
+
+    def _ledger(self):
+        path = self.cwd / ".spend-ledger.jsonl"
+        return [json.loads(l) for l in path.read_text().splitlines()] if path.exists() else []
+
+    def test_the_audio_file_the_api_sends_is_kept_and_paid_once(self):
+        key = self._approved_config()
+        self.assertEqual(self._compose(**self._answer(self.track)), (0, 1))
+        self.assertEqual((self.cwd / ".music-cache" / "elevenlabs" / f"{key}.mp3").read_bytes(), self.track)
+        (entry,) = self._ledger()
+        self.assertEqual((entry["status"], entry["seconds"], entry["character_cost"]), ("success", 4.0, "40"))
+        self.assertFalse((self.cwd / ".spend-approved.json").exists())
+        self.assertEqual(self._compose(side_effect=AssertionError("paid again")), (0, 0))
+
+    def test_an_unplayable_answer_is_quarantined_and_recorded(self):
+        key = self._approved_config()
+        code, _ = self._compose(**self._answer(b"not audio at all"))
+        self.assertEqual(code, 5)
+        cache = self.cwd / ".music-cache" / "elevenlabs"
+        self.assertFalse((cache / f"{key}.mp3").exists())
+        self.assertTrue((cache / "rejected" / f"{key}-1.mp3").exists())
+        self.assertEqual([e["status"] for e in self._ledger()], ["rejected_unreadable"])
+
+    def test_a_lost_answer_is_recorded_and_the_approval_is_gone(self):
+        self._approved_config()
+        code, _ = self._compose(side_effect=TimeoutError("read timed out"))
+        self.assertNotIn(code, (0, None))
+        self.assertEqual([e["status"] for e in self._ledger()], ["unknown"])
+        self.assertFalse((self.cwd / ".spend-approved.json").exists())
+
+    def test_a_refused_request_is_not_recorded_as_paid(self):
+        self._approved_config()
+        code, _ = self._compose(side_effect=urllib.error.HTTPError("u", 401, "no", {}, io.BytesIO(b"no")))
+        self.assertNotIn(code, (0, None))
+        self.assertEqual(self._ledger(), [])
+
+    def _request_map(self):
+        return json.loads((self.cwd / ".music-cache" / "elevenlabs" / "requests.json").read_text())
+
+    def test_a_track_that_no_longer_matches_the_film_is_forgotten(self):
+        self._approved_config()
+        self._compose(**self._answer(self.track))
+        self.assertEqual(len(self._request_map()), 1)
+        clip = str(self.cwd / ".normalized" / "s1.mp4")
+        subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i",
+                        "color=c=black:s=64x36:r=10:d=6", "-an", clip], check=True)
+        self.assertEqual(self._compose(side_effect=AssertionError("unapproved")), (4, 0))
+        self.assertEqual(self._request_map(), {})
+
+    def test_a_timeline_film_is_scored_to_its_real_length(self):
+        plan, *_, total_s = self.mod.compute_plan_and_key({"music": {}}, [], 90.0)
+        self.assertEqual(total_s, 90.0)
+        self.assertEqual(sum(s["duration_ms"] for s in plan["sections"]), 90000)
+        self.assertEqual(len(plan["sections"]), 3)
 
 
 if __name__ == "__main__":

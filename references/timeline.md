@@ -25,7 +25,9 @@ feature" the director film is enough.
    `node timeline/render.mjs still 1.5,4,7.2 out`
 4. Render, about 1 minute for 90 s on a 24-core laptop, longer on a smaller one: `node timeline/render.mjs film frames`
 5. `bash timeline/finish.sh frames` encodes, fits the music, mixes and writes
-   `videos/final-timeline.mp4`. Captions are already in the picture: do not burn them again.
+   `videos/final-timeline.mp4`. It refuses frames rendered to another voice (`voice.sha256` in the
+   frames folder). With `music.mode: elevenlabs` it first prints an approval code; after the user's
+   yes run `DEMO_APPROVE_SPEND=<code> bash timeline/finish.sh frames`. Captions are already in the picture: do not burn them again.
 6. Watch it all: a sheet with one frame per second, plus every cut at 5 frames per second.
 
 A changed narration line changes the times: run the preview again, then step 4. Everything keyed

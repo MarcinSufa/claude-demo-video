@@ -153,28 +153,34 @@ Applies to `voice.provider: elevenlabs` and `music.mode: elevenlabs`.
 
 - `spend-gate.py estimate` (run by `--plan`) prints the `Billed services` block
   (uncached TTS lines and characters, music budget in seconds) and an 8-hex
-  code hashed from the exact uncached request set. `check` (full build) and
+  code hashed from the uncached lines, the music budget and config, a retry, and the
+  number of paid requests in the ledger, so a code pays for one order. `check` (full build) and
   `check --voice-only` (`--preview`, voice lines only, no music) refuse with
   exit 4 unless `--approve-spend <code>` or `DEMO_APPROVE_SPEND=<code>` matches.
 - On a pass, `check` writes `.build/.spend-approved.json`, the one record
   `make-vo.py` and `make-music-elevenlabs.py` read. They never compute or print
   a code of their own. Music is approved as a budget (`music_max_seconds`, from
-  the scenes' `duration:` or `music.max_seconds`), checked against the real
+  the scenes' `duration:` or `music.max_seconds`, the larger one), checked against the real
   track when it is composed.
 - The record is single use: `check` deletes any old record first and writes a
   new one only after passing. It holds `voiceover_sha` and `music_cfg_sha`
   (music config minus `volume`), so an edit after approval refuses (exit 4)
   instead of billing what the user never saw. A record `spend-gate.py` did not
   write (unreadable, or no expected field) is removed and refused once.
-- A music track rejected for a silence dropout stays in
+- A music track rejected for a silence dropout, or because it cannot be played, stays in
   `.music-cache/elevenlabs/rejected/<key>-<n>.mp3` and the build refuses
   (exit 5) naming it. A retry needs `DEMO_RETRY_REJECTED=1` set when
   `spend-gate.py check` runs (stamped as `retry_rejected: true`; `estimate`
   lists it as a billed retry). Setting it only for the music step does nothing.
 - Lines and tracks are cached (`.tts-cache/elevenlabs/`, `.music-cache/elevenlabs/`),
-  so an approved rebuild never bills unchanged content. Each billed call appends
-  one line to `.spend-ledger.jsonl` (kind, cache key, characters or seconds,
-  status, the `character-cost` header when present), never the key or the text.
+  so an approved rebuild never bills unchanged content; `requests.json` in the music
+  cache lets the gate see that a track exists before the film is assembled. Each request
+  that was or may have been billed appends one line to `.spend-ledger.jsonl` (kind, cache
+  key, characters or seconds, status, the `character-cost` header when present), never the
+  key or the text. Status: `success`, `unusable` (a line without word times or sound),
+  `rejected_dropout`, `rejected_unreadable`, or `unknown` (the answer was lost).
+- `pcm_`, `ulaw_` and `alaw_` output formats are refused before paying: the build cannot
+  read raw audio back.
 - `prereqs` and the build never call the subscription endpoint, so a key that
   can synthesize but gets 401 on `/v1/user/subscription` works.
 
@@ -242,12 +248,12 @@ music:
 
 Same cost gate as `voice.provider: elevenlabs` above, approved as a
 **budget** (`music_max_seconds`), not a hash of the exact composition plan;
-`spend-gate` predicts it from every scene's `duration:` (rounded up to 5s),
-or falls back to `music.max_seconds` above when any scene has none, set it
-explicitly then, or `estimate`/`check` refuse naming it. The real track is
+`spend-gate` predicts it from every scene's `duration:` (longer when `speedup` is
+below 1 or `scenes.autofit` is on, rounded up to 5s); a larger `music.max_seconds`
+wins, and it is required when any scene has no `duration:`, set it explicitly then, or `estimate`/`check` refuse naming it. The real track is
 cached under `.music-cache/elevenlabs/` and checked against that budget when
 it's actually composed. After a successful (uncached) request, the build
-runs `ffmpeg silencedetect` on the result; a detected silence dropout
+runs `ffmpeg silencedetect` on the result; a detected silence dropout, or a file that cannot be played,
 quarantines the file to `.music-cache/elevenlabs/rejected/<key>-<n>.mp3`
 (each attempt numbered, so nothing overwrites the evidence) and **fails the
 build with no fallback**, a paid call that produced a bad track is retried

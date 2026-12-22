@@ -156,8 +156,9 @@ the first frame is still blank white.
 ```yaml
 - type: html_mockup
   card: problem          # title | problem | metric | evidence | cta
-  title: "Orders arrive by phone"
-  body: "Dispatch types each one in by hand."
+  fields:
+    title: "Orders arrive by phone"
+    body: "Dispatch types each one in by hand."
 ```
 apply-brand renders the card to `.build/card-<N>.html` and records it like any mockup.
 Fields per template: `references/director.md`.

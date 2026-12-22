@@ -161,6 +161,51 @@ def _load_approval():
 
 
 # elevenlabs provider
+def _cached(p):
+    return os.path.exists(p["audio_path"]) and os.path.exists(p["json_path"])
+
+
+def _pay_for_line(root, key, voice_cfg, p):
+    """One paid request. Whatever happens after it is sent, the ledger gets its
+    line; only sound that plays, with word times, reaches the cache."""
+    record = {"kind": "tts", "cache_key": p["cache_key"], "characters": len(p["spoken"]),
+              "status": "unknown", "character_cost": "unknown"}
+    tmp_audio = p["audio_path"] + ".tmp"
+    try:
+        audio, alignment, headers = elevenlabs_api.tts_request(key, voice_cfg, p["spoken"])
+        record["character_cost"] = elevenlabs_api.character_cost(headers)
+        with open(tmp_audio, "wb") as f:
+            f.write(audio)
+        try:
+            elevenlabs_api.alignment_to_words(alignment)
+            get_duration(tmp_audio)
+        except (ValueError, TypeError, subprocess.CalledProcessError):
+            record["status"] = "unusable"
+            rejected = os.path.join(os.path.dirname(p["audio_path"]), "rejected")
+            os.makedirs(rejected, exist_ok=True)
+            kept = os.path.join(rejected, os.path.basename(p["audio_path"]))
+            os.replace(tmp_audio, kept)
+            sys.exit(f"elevenlabs sent no word times or no playable sound for: {p['text'][:55]!r} "
+                     f"(kept in {kept}). It was billed; a new try needs a new approval.")
+        tmp_json = p["json_path"] + ".tmp"
+        with open(tmp_json, "w", encoding="utf-8") as f:
+            json.dump({"alignment": alignment, "character_cost": record["character_cost"]}, f)
+        os.replace(tmp_audio, p["audio_path"])
+        os.replace(tmp_json, p["json_path"])
+        record["status"] = "success"
+    except elevenlabs_api.ElevenLabsError as e:
+        if not e.maybe_billed:
+            record = None
+        sys.exit(f"elevenlabs voice request failed: {e}"
+                 + (" It may have been billed: check your ElevenLabs usage before a new approval."
+                    if e.maybe_billed else ""))
+    finally:
+        if record:
+            elevenlabs_api.ledger_append(root, record)
+            if record["status"] != "success" and os.path.exists(APPROVAL_RECORD):
+                os.remove(APPROVAL_RECORD)
+
+
 def gen_segments_elevenlabs():
     root = os.environ.get("DEMO_ROOT", "..")
 
@@ -180,17 +225,15 @@ def gen_segments_elevenlabs():
             continue
         spoken = apply_pronounce(text)
         cache_key = elevenlabs_api.tts_cache_key(voice_cfg, spoken)
-        audio_path = os.path.join(cache_dir, f"{cache_key}.mp3")
-        json_path = os.path.join(cache_dir, f"{cache_key}.json")
-        cached = os.path.exists(audio_path) and os.path.exists(json_path)
         planned.append({"text": text, "pause": pause, "scene": scene, "pause_only": False,
-                        "spoken": spoken, "cache_key": cache_key, "audio_path": audio_path,
-                        "json_path": json_path, "cached": cached})
+                        "spoken": spoken, "cache_key": cache_key,
+                        "audio_path": os.path.join(cache_dir, f"{cache_key}.mp3"),
+                        "json_path": os.path.join(cache_dir, f"{cache_key}.json")})
 
     # Approval is checked BEFORE the key: an uncached line unapproved must
     # exit 4 whether or not a key exists (an unapproved request can never be
     # attempted, so a missing key isn't the reason it's refused).
-    uncached = [p for p in planned if not p["pause_only"] and not p["cached"]]
+    uncached = [p for p in planned if not p["pause_only"] and not _cached(p)]
     if uncached:
         approved = _load_approval()
         # An approval only covers the EXACT voiceover it was computed against:
@@ -226,28 +269,20 @@ def gen_segments_elevenlabs():
         if p["pause_only"]:
             segments.append(_pause_only(i, p["text"], p["pause"], p["scene"]))
             continue
-        if not p["cached"]:
-            audio, alignment, headers = elevenlabs_api.tts_request(key, voice_cfg, p["spoken"])
-            tmp_audio = p["audio_path"] + ".tmp"
-            with open(tmp_audio, "wb") as f:
-                f.write(audio)
-            os.replace(tmp_audio, p["audio_path"])
-            sidecar = {"alignment": alignment,
-                       "character_cost": elevenlabs_api.character_cost(headers)}
-            tmp_json = p["json_path"] + ".tmp"
-            with open(tmp_json, "w", encoding="utf-8") as f:
-                json.dump(sidecar, f)
-            os.replace(tmp_json, p["json_path"])
-            elevenlabs_api.ledger_append(root, {
-                "kind": "tts", "cache_key": p["cache_key"], "characters": len(p["spoken"]),
-                "status": "success", "character_cost": sidecar["character_cost"]})
+        cached = _cached(p)
+        if not cached:
+            _pay_for_line(root, key, voice_cfg, p)
         with open(p["json_path"], encoding="utf-8") as f:
             sidecar = json.load(f)
-        words_raw = elevenlabs_api.alignment_to_words(sidecar["alignment"])
+        try:
+            words_raw = elevenlabs_api.alignment_to_words(sidecar.get("alignment"))
+        except (ValueError, TypeError):
+            sys.exit(f"the cached voice line {p['text'][:55]!r} has no word times: delete "
+                     f"{p['json_path']} to order it again (paid)")
         words = [{"text": display_word(w["text"]), "offset_sec": w["offset_sec"],
                   "duration_sec": w["duration_sec"]} for w in words_raw]
         segments.append(_segment(p["audio_path"], p["text"], p["pause"], p["scene"], words))
-        print(f"  seg {i:02d}: {len(words)} words {'(cached) ' if p['cached'] else ''}- {p['text'][:55]}")
+        print(f"  seg {i:02d}: {len(words)} words {'(cached) ' if cached else ''}- {p['text'][:55]}")
     return segments
 
 

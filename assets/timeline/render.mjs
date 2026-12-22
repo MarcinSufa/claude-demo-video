@@ -1,9 +1,11 @@
 // Renders timeline/index.html frame by frame: no recording, so no dropped or late frames.
 //   node timeline/render.mjs still 1.5,3 OUTDIR       stills at those seconds, for checking a layout
 //   node timeline/render.mjs film OUTDIR [workers]    every frame as OUTDIR/00000.jpg ... (OUTDIR is emptied)
+//                                                     and voice.sha256, the voice they were rendered to
 // The word times come from .build/vo-words.json; DEMO_VO_WORDS names another file.
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { launchOptions } from '../scripts/chromium_launch.mjs';
@@ -13,8 +15,14 @@ if (!['still', 'film'].includes(mode) || !a || (mode === 'still' && !b)) {
   console.error('usage: render.mjs still <t1,t2,...> <outdir> | film <outdir> [workers]');
   process.exit(1);
 }
+if (mode === 'film' && b !== undefined && !/^[1-9]\d*$/.test(b)) {
+  console.error(`ERROR: workers must be a whole number from 1, got ${b}`);
+  process.exit(1);
+}
 const root = resolve(import.meta.dirname, '..');
 const words = process.env.DEMO_VO_WORDS || join(root, '.build', 'vo-words.json');
+// Read once: a preview run during a long render must not change the times half way.
+const voice = await readFile(words).catch(() => null);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 const server = createServer(async (req, res) => {
@@ -22,7 +30,8 @@ const server = createServer(async (req, res) => {
   const file = path === '/timeline/vo-words.json' ? words : join(root, path);
   try {
     if (file !== words && !file.startsWith(root + sep)) throw new Error('outside the project');
-    const body = await readFile(file);
+    if (file === words && !voice) throw new Error('no voice');
+    const body = file === words ? voice : await readFile(file);
     res.setHeader('content-type', TYPES[extname(file)] || 'application/octet-stream');
     res.end(body);
   } catch {
@@ -67,8 +76,11 @@ async function stills() {
 }
 
 async function film() {
-  const old = await readdir(a).catch(() => []);
-  if (old.some((f) => !/^\d{5}\.jpg$/.test(f))) throw new Error(`${a} holds other files: give an empty folder`);
+  const old = await readdir(a).catch((e) => {
+    if (e.code === 'ENOENT') return [];
+    throw e;
+  });
+  if (old.some((f) => !/^(\d{5}\.jpg|voice\.sha256)$/.test(f))) throw new Error(`${a} holds other files: give an empty folder`);
   await rm(a, { recursive: true, force: true });
   await mkdir(a, { recursive: true });
   const started = Date.now(), CHUNK = 30, errors = [];
@@ -89,6 +101,7 @@ async function film() {
     errors.push(...tab.errors);
     await tab.browser.close();
   }));
+  if (!errors.length) await writeFile(join(a, 'voice.sha256'), createHash('sha256').update(voice).digest('hex'));
   console.log(`${done}/${total} frames in ${Math.round((Date.now() - started) / 1000)} s`);
   return errors;
 }

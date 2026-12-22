@@ -169,8 +169,24 @@ line/track and no matching `DEMO_APPROVE_SPEND`, this is the cost gate working a
 designed, not a bug. See *Cost-gate protocol* in SKILL.md.
 
 **Fix:** run `bash scripts/build.sh --plan`, read the `Billed services` block, get
-explicit approval, then re-run with `--approve-spend <the printed code>`. A stale
-code (from before a script/config edit changed the request) is refused again: re-run `--plan` to get the current one.
+explicit approval, then build with `bash scripts/build.sh --approve-spend <the printed code>`
+(`--plan` only prints the code and never spends; a director film's voice:
+`bash scripts/build.sh --preview --approve-spend <code>`). A stale code (from before a script/config
+edit, or already used for a paid request) is refused again: re-run `--plan` to get the current one.
+
+### ElevenLabs request "may have been billed"
+
+**Cause:** the request was sent, but the answer was lost or could not be read. The build writes a
+line with status `unknown` to `.spend-ledger.jsonl` and drops the approval.
+
+**Fix:** look at the usage page of your ElevenLabs account, then approve a new code to try again.
+
+### `finish.sh` says the frames were not rendered to this voice
+
+**Cause:** `voice.sha256` in the frames folder is missing (the render did not finish, or an older
+version made it) or belongs to another `.build/vo-words.json`.
+
+**Fix:** `node timeline/render.mjs film frames`, then `bash timeline/finish.sh frames`.
 
 ### Build refuses citing "voiceover_sha" or "music_cfg_sha" mismatch
 

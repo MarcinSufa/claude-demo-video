@@ -149,5 +149,46 @@ class DirectorFilmWithElevenLabs(unittest.TestCase):
         self.assertEqual(caught.exception.code, 4)
 
 
+    def _refused(self, **urlopen):
+        self._approve()
+        mod = self._make_vo()
+        with mock.patch("urllib.request.urlopen", **urlopen) as net:
+            with self.assertRaises(SystemExit) as caught:
+                mod.main()
+        path = self.root / ".spend-ledger.jsonl"
+        statuses = [json.loads(l)["status"] for l in path.read_text().splitlines()] if path.exists() else []
+        return caught.exception.code, net.call_count, statuses
+
+    def _answer(self, **changes):
+        payload = {**json.loads(self._response().read()), **changes}
+        return FakeResponse(json.dumps(payload).encode("utf-8"))
+
+    def test_an_answer_without_word_times_or_sound_is_recorded_but_not_cached(self):
+        for changes in ({"alignment": None}, {"alignment": {}},
+                        {"audio_base64": base64.b64encode(b"not audio").decode()}):
+            with self.subTest(changes=changes):
+                (self.root / ".spend-ledger.jsonl").unlink(missing_ok=True)
+                code, calls, statuses = self._refused(return_value=self._answer(**changes))
+                self.assertNotIn(code, (0, None))
+                self.assertEqual((calls, statuses), (1, ["unusable"]))
+                self.assertEqual(list((self.root / ".tts-cache" / "elevenlabs").glob("*.mp3")), [])
+                self.assertFalse((self.build / ".spend-approved.json").exists())
+
+    def test_a_lost_answer_is_recorded(self):
+        code, calls, statuses = self._refused(side_effect=TimeoutError("read timed out"))
+        self.assertNotIn(code, (0, None))
+        self.assertEqual((calls, statuses), (1, ["unknown"]))
+
+    def test_a_repeated_line_is_paid_once(self):
+        self.voiceover[2]["text"] = self.voiceover[1]["text"]
+        self.cfg["voiceover"] = self.voiceover
+        (self.build / "config.json").write_text(json.dumps(self.cfg), encoding="utf-8")
+        self._approve()
+        mod = self._make_vo()
+        with mock.patch("urllib.request.urlopen", return_value=self._response()) as net:
+            mod.main()
+        self.assertEqual(net.call_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

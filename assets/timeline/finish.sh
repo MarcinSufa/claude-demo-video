@@ -2,7 +2,14 @@
 # Joins the rendered frames with the voice and the music of the last build.
 #   bash timeline/finish.sh <frames dir> [out.mp4]      (from the demo-video folder)
 # Needs .build/ from `build.sh --preview` (vo.mp3, vo-words.json, config.json).
+# Paid music (music.mode: elevenlabs) stops with an approval code before the encode;
+# after the user's yes: DEMO_APPROVE_SPEND=<code> bash timeline/finish.sh <frames dir>
 set -euo pipefail
+if [ -z "${PY:-}" ]; then
+  for PY in "${PYTHON:-}" python3 python ""; do [ -n "$PY" ] && "$PY" -c "" 2>/dev/null && break; done
+fi
+[ -n "$PY" ] || { echo "Missing: python3 (or set PYTHON=/path/to/python)"; exit 1; }
+export PY
 FRAMES="$(cd "${1:?usage: finish.sh <frames dir> [out.mp4]}" && pwd)"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${2:-$ROOT/videos/final-timeline.mp4}"
@@ -10,11 +17,26 @@ case "$OUT" in /*|[A-Za-z]:*) ;; *) OUT="$PWD/$OUT" ;; esac
 B="$ROOT/.build"
 [ -f "$B/vo-words.json" ] || { echo "Missing $B/vo-words.json: run bash scripts/build.sh --preview first"; exit 1; }
 [ -f "$FRAMES/00000.jpg" ] || { echo "No frames in $FRAMES: run node timeline/render.mjs film <dir> first"; exit 1; }
-if [ "$B/vo-words.json" -nt "$FRAMES/00000.jpg" ]; then echo "The voice is newer than the frames: render the film again"; exit 1; fi
 mkdir -p "$B/videos" "$(dirname "$OUT")"
 cp "$ROOT"/scripts/*.{py,sh} "$B/"
 [ -d "$ROOT/music" ] && cp -r "$ROOT/music" "$B/"
 cd "$B"
+"$PY" - "$FRAMES/voice.sha256" <<'EOF_PY'
+import hashlib, json, os, sys
+import say_plan
+raw = open("vo-words.json", "rb").read()
+mark = open(sys.argv[1]).read().strip() if os.path.exists(sys.argv[1]) else ""
+if mark != hashlib.sha256(raw).hexdigest():
+    sys.exit("The frames were not rendered to this voice: render the film again")
+cfg = json.load(open("config.json", encoding="utf-8"))
+if say_plan.timing_sha(cfg.get("voiceover", []), cfg.get("voice", {})) != json.loads(raw).get("timing_sha"):
+    sys.exit("The script or the voice settings changed after the voice was made: "
+             "run bash scripts/build.sh --preview, then render the film again")
+EOF_PY
+export DEMO_ROOT="$ROOT"
+FRAME_COUNT=$(find "$FRAMES" -name '*.jpg' | wc -l)
+DEMO_FILM_SECONDS=$(awk "BEGIN{print $FRAME_COUNT/30}"); export DEMO_FILM_SECONDS
+"$PY" spend-gate.py check
 ffmpeg -y -hide_banner -loglevel error -framerate 30 -start_number 0 -i "$FRAMES/%05d.jpg" \
   -c:v libx264 -preset slow -crf 26 -tune stillimage -pix_fmt yuv420p -movflags +faststart videos/final-rough.mp4
 bash make-music.sh

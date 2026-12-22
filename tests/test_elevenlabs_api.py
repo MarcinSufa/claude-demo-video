@@ -3,6 +3,7 @@ cache keys, the urllib request/error contract, approval codes, and the ledger.
 Network is always mocked. Run: python -m unittest discover -s tests
 """
 import base64
+import http.client
 import io
 import json
 import os
@@ -38,6 +39,10 @@ class LoadKey(unittest.TestCase):
                 "UNRELATED=x\nELEVENLABS_API_KEY='first'\nELEVENLABS_API_KEY=second\n",
                 encoding="utf-8")
             self.assertEqual(elevenlabs_api.load_key({}, root=d), "first")
+
+    def test_line_ends_and_spaces_around_the_key_are_dropped(self):
+        for raw in ("env-key\r", "env-key\n", "  env-key \r\n"):
+            self.assertEqual(elevenlabs_api.load_key({"ELEVENLABS_API_KEY": raw}, root="."), "env-key")
 
     def test_none_when_nothing_found(self):
         with tempfile.TemporaryDirectory() as d:
@@ -178,17 +183,57 @@ class TtsRequest(unittest.TestCase):
 
 class MusicRequest(unittest.TestCase):
     def test_never_sends_prompt_or_force_instrumental(self):
-        payload = {"audio_base64": base64.b64encode(b"m").decode()}
-        resp = FakeResponse(json.dumps(payload).encode(), {})
+        audio_file = b"ID3\x04\x00\xff\xfb\x90"
+        resp = FakeResponse(audio_file, {})
         with mock.patch("urllib.request.urlopen", return_value=resp) as urlopen:
             audio, _ = elevenlabs_api.music_request("k", {"sections": []}, seed=1)
         body = json.loads(urlopen.call_args.args[0].data.decode())
         for forbidden in ("prompt", "force_instrumental", "music_length_ms"):
             self.assertNotIn(forbidden, body)
-        self.assertEqual(audio, b"m")
+        self.assertEqual(audio, audio_file)
+
+
+class FailedRequests(unittest.TestCase):
+    def _error(self, key="k", **urlopen):
+        with mock.patch("urllib.request.urlopen", **urlopen):
+            with self.assertRaises(elevenlabs_api.ElevenLabsError) as caught:
+                elevenlabs_api.tts_request(key, {"voice_id": "v"}, "hi")
+        return caught.exception
+
+    def test_a_key_that_cannot_be_sent_is_never_printed(self):
+        for key in ("FAKE\rKEY", "FAKE KEY", "FAKE\u0142KEY"):
+            error = self._error(key, side_effect=AssertionError("network call"))
+            self.assertNotIn("FAKE", str(error))
+            self.assertFalse(error.maybe_billed)
+
+    def test_a_key_across_the_cut_of_a_long_error_body_is_redacted(self):
+        body = b"x" * 280 + b"FAKEKEY-0123456789-0123456789"
+        error = self._error("FAKEKEY-0123456789-0123456789", side_effect=urllib.error.HTTPError(
+            "u", 400, "bad", {}, io.BytesIO(body)))
+        self.assertNotIn("FAKEKEY", str(error))
+        self.assertFalse(error.maybe_billed)
+
+    def test_an_answer_lost_on_the_way_may_be_billed(self):
+        for lost in (TimeoutError("read timed out"), http.client.IncompleteRead(b"x"),
+                     ConnectionResetError("reset")):
+            self.assertTrue(self._error(side_effect=lost).maybe_billed, lost)
+
+    def test_a_connection_that_never_opened_is_not_billed(self):
+        self.assertFalse(self._error(side_effect=urllib.error.URLError("no route")).maybe_billed)
+
+    def test_an_unreadable_answer_is_billed(self):
+        for body in (b"\xff\xfb", b"{}", b"[]", b'{"audio_base64": "a"}'):
+            self.assertTrue(self._error(return_value=FakeResponse(body, {})).maybe_billed, body)
 
 
 class ApprovalCode(unittest.TestCase):
+    def test_a_code_is_spent_by_the_request_it_paid_for(self):
+        with tempfile.TemporaryDirectory() as d:
+            before = elevenlabs_api.approval_code(["a"], "m", elevenlabs_api.ledger_lines(d))
+            elevenlabs_api.ledger_append(d, {"kind": "music", "status": "success"})
+            after = elevenlabs_api.approval_code(["a"], "m", elevenlabs_api.ledger_lines(d))
+        self.assertNotEqual(before, after)
+
     def test_order_independent_and_hex8(self):
         code = elevenlabs_api.approval_code(["b", "a"], "m")
         self.assertEqual(code, elevenlabs_api.approval_code(["a", "b", "a"], "m"))

@@ -16,12 +16,22 @@ class SectionsFromSpans(unittest.TestCase):
         self.assertEqual([s["duration_ms"] for s in sections], [4000, 6000])
         self.assertEqual(sum(s["duration_ms"] for s in sections), 10000)
 
-    def test_short_first_section_merges_forward_last_is_never_dropped(self):
+    def test_short_first_section_merges_forward_short_last_borrows_from_its_neighbour(self):
         sections = music_plan.sections_from_spans(
             [("short", 0, 2), ("main", 2, 8), ("tail", 8, 10)], 10)
         self.assertEqual([s["section_name"] for s in sections], ["main", "tail"])
-        self.assertEqual([s["duration_ms"] for s in sections], [8000, 2000])
+        self.assertEqual([s["duration_ms"] for s in sections], [7000, 3000])
         self.assertEqual(sum(s["duration_ms"] for s in sections), 10000)
+
+    def test_no_section_is_shorter_than_the_api_allows(self):
+        for ends in ([10, 10.2], [1, 2.5, 10], [1, 5], [4, 4.5, 5], [2, 4], [3, 6, 6.1], [1, 2, 3],
+                     [5, 130, 130.4]):
+            spans = [(f"s{i}", a, b) for i, (a, b) in enumerate(zip([0] + ends, ends))]
+            sections = music_plan.sections_from_spans(spans, ends[-1])
+            lengths = [s["duration_ms"] for s in sections]
+            self.assertGreaterEqual(min(lengths), 3000, ends)
+            self.assertLessEqual(max(lengths), 120000, ends)
+            self.assertEqual(sum(lengths), round(ends[-1] * 1000), ends)
 
     def test_long_section_splits_evenly_and_keeps_exact_sum(self):
         sections = music_plan.sections_from_spans([("long", 0, 130)], 130)

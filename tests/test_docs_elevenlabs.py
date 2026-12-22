@@ -3,11 +3,25 @@ plugin version, gitignore example, and the cost-gate protocol being
 documented where the agent (and the user) will actually read it.
 Run: python -m unittest discover -s tests
 """
+import importlib.util
 import json
+import re
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "assets" / "scripts"))
+import cards  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location(
+    "apply_brand_docs", ROOT / "assets" / "scripts" / "apply-brand.py")
+_apply_brand = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_apply_brand)
+SUBS, _ = _apply_brand.build_substitutions({})
 
 
 class PluginMetadata(unittest.TestCase):
@@ -37,6 +51,25 @@ class SkillDocsMentionCostGate(unittest.TestCase):
         self.assertIn("--approve-spend", text)
         self.assertIn("APPROVAL CODE", text)
         self.assertIn("never generate", text.lower())
+
+    def test_the_approval_step_names_commands_that_build(self):
+        text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        steps = text.split("## Cost-gate protocol")[1].split("\n## ")[0]
+        self.assertIn("`bash scripts/build.sh --approve-spend <code>`", steps)
+        self.assertIn("`bash scripts/build.sh --preview --approve-spend <code>`", steps)
+        self.assertNotIn("re-run the same command", steps)
+
+
+class SceneConfigExamples(unittest.TestCase):
+    def test_the_card_example_renders(self):
+        text = (ROOT / "references" / "scene-config.md").read_text(encoding="utf-8")
+        section = text.split("### `card:` on `html_mockup`")[1]
+        (scene,) = yaml.safe_load(re.search(r"```yaml\n(.*?)```", section, re.S).group(1))
+        with tempfile.TemporaryDirectory() as d:
+            html = cards.render_card(scene["card"], scene.get("fields") or {}, SUBS, d,
+                                     str(ROOT / "assets" / "templates" / "cards"))
+        self.assertIn("Orders arrive by phone", html)
+        self.assertIn("Dispatch types each one in by hand.", html)
 
 
 if __name__ == "__main__":
