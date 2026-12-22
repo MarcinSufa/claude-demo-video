@@ -1,0 +1,74 @@
+# director.example.yaml: a complete director film (references/director.md).
+# Every scene carries its own narration (say:) and a one-line note: of what the
+# picture shows. Scene lengths follow the measured voice; only a silent scene
+# sets duration:. Start here, write say: and note: first, run
+# `bash scripts/build.sh --preview`, and make the pictures after the story is agreed.
+#
+# The two blender shots are the kit examples: copy blender/examples/*.py into shots/
+# (or write your own on blender/dvkit.py). footage/flow.mp4 is your own app recording.
+
+project:
+  name: "Order to delivery"
+  url: "example.com"
+  target_seconds: 30               # the storyboard shows the total against this
+
+palette:
+  bg: "#0a0705"
+  fg: "#dcd7cf"
+  fg_lo: "#a9a49c"
+  fg_faint: "#7a736c"
+  accent: "#dbaf71"
+  rule: "#29231f"
+  end_card_bg: "#1e1714"
+
+typography:
+  display: "Newsreader"
+  body: "Geist"
+  mono: "JetBrains Mono"
+
+voice:
+  provider: "edge-tts"
+  voice_id: "en-US-AndrewNeural"
+  rate: "+0%"
+  leading_silence: 0.2
+
+music: { mode: library, style: calm }
+
+scenes:
+  sequence:
+    - type: blender
+      script: shots/problem.py
+      note: "Two trucks drive to one site; only one load was ordered."
+      say: "One order. Two trucks arrive. The customer only wanted one."
+
+    - type: html_mockup
+      card: title
+      duration: 2.5
+      note: "Title card, silent, a breath before the evidence."
+      fields: { title: "One order, one truck", subtitle: "How the duplicate load was found" }
+
+    - type: html_mockup
+      card: problem
+      note: "The bug report: what the customer saw and when."
+      say: ["The bug was reported by a customer.", "Nobody had reproduced it yet."]
+      fields:
+        label: "Bug report"
+        title: "A single order plans two deliveries"
+        body: "Saving an order twice in a row creates a second delivery."
+        meta: ["Severity: high", "Seen in: order form"]
+
+    - type: screen_recording
+      source: footage/flow.mp4
+      note: "The real app: create the order, save, one delivery in the list."
+      say: "Here is the fixed flow. Save the order, and one delivery is planned."
+
+    - type: blender
+      script: shots/verified.py
+      note: "One truck arrives, a check mark lands over the site."
+      say: "One order, one truck, verified."
+
+    - type: html_mockup
+      card: cta
+      note: "Closing card with the command to try it."
+      say: "Try it on your own orders today."
+      fields: { title: "Try it today", command: "npm run demo", url: "example.com" }

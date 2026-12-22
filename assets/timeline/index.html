@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>film</title><style>
+
+/* Brand: colours and fonts. Put .woff2 files in fonts/ and declare them here:
+   @font-face{font-family:Inter;src:url(fonts/inter.woff2);font-weight:100 900} */
+:root{
+  --bg:#0f1117; --panel1:#232838; --panel2:#151824; --rule:#4a5268;
+  --fg:#dfe3ec; --fgh:#ffffff; --lo:#a2aabb;
+  --c:#7c9cff; --g:#6fd3a0; --gold:#e8b566; --red:#f2495c;
+  --glow1:rgba(74,98,190,.42); --glow2:rgba(96,60,150,.32); --glow3:rgba(40,110,100,.20);
+  --display:Georgia,serif; --body:system-ui,sans-serif; --code:ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--body);-webkit-font-smoothing:antialiased}
+.abs{position:absolute}
+#bg{position:absolute;inset:0;overflow:hidden}
+#bg .blob{position:absolute;width:1500px;height:1500px;border-radius:50%;filter:blur(40px)}
+#bg .grid{position:absolute;inset:-80px;background-image:radial-gradient(color-mix(in srgb,var(--fg) 13%,transparent) 1.3px,transparent 1.6px);background-size:40px 40px;mask-image:radial-gradient(ellipse at 50% 45%,#000 10%,transparent 75%)}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.6));pointer-events:none}
+.scene{position:absolute;inset:0}
+svg.lines{position:absolute;inset:0;width:1920px;height:1080px;overflow:visible}
+.serif{font-family:var(--display);font-weight:400;color:var(--fgh);letter-spacing:-.015em}
+.mono{font-family:var(--code)}
+.kick{font-family:var(--code);font-size:19px;letter-spacing:.2em;text-transform:uppercase;color:var(--c)}
+.win{position:absolute;overflow:hidden;border-radius:18px;background:var(--bg);box-shadow:0 0 0 1.5px var(--rule),0 50px 110px rgba(0,0,0,.65),0 0 140px color-mix(in srgb,var(--c) 10%,transparent)}
+.cam{position:absolute;left:0;top:0;transform-origin:0 0}
+.cam img{position:absolute;left:0;top:0;display:block}
+.hl{position:absolute;border:2px solid var(--c);border-radius:8px;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 22%,transparent),0 0 40px color-mix(in srgb,var(--c) 45%,transparent),0 0 0 4000px rgba(0,0,0,.5)}
+.hl.soft{box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 22%,transparent),0 0 40px color-mix(in srgb,var(--c) 45%,transparent)}
+.ring{position:absolute;width:44px;height:44px;margin:-22px;border-radius:50%;border:3px solid var(--c)}
+.cur{position:absolute;left:0;top:0;width:26px;height:26px;filter:drop-shadow(0 3px 5px rgba(0,0,0,.7))}
+.card{position:absolute;background:linear-gradient(160deg,var(--panel1),var(--panel2));border:1.5px solid var(--rule);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)}
+.tag{position:absolute;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:12px 22px;border-radius:99px;background:var(--panel2);border:1.5px solid var(--rule);font-size:25px;font-weight:500;color:var(--fgh);box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.ic{display:block;flex:none}
+.disc{position:absolute;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 28%,var(--rule),var(--panel2));border:2px solid var(--rule);box-shadow:0 18px 44px rgba(0,0,0,.5)}
+.dot{position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:0 0 24px 6px color-mix(in srgb,var(--c) 55%,transparent)}
+#cap{position:absolute;left:0;right:0;top:958px;text-align:center;font-size:40px;font-weight:600;letter-spacing:-.005em}
+#cap span.box{display:inline-block;padding:12px 30px 14px;border-radius:16px;background:rgba(0,0,0,.78);box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 10%,transparent)}
+#cap i{font-style:normal;color:var(--lo)}#cap i.on{color:var(--fgh)}#cap i.now{color:var(--c)}
+.small{font-size:20px;color:var(--lo)}
+</style></head><body><div id="bg"></div><div id="vig"></div><div id="film"></div><div id="cap"></div><script type="module" src="film.js"></script></body></html>

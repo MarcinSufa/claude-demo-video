@@ -6,6 +6,8 @@
 # Usage (run from project root, where brand.yaml lives):
 #   bash scripts/build.sh                 # full build
 #   bash scripts/build.sh --plan          # P3-1 dry run: scene/VO length estimate, no render
+#   bash scripts/build.sh --preview       # director film: storyboard page with the real voice, no render
+#                                         # (a director film's full build needs a storyboard of the same script)
 #   bash scripts/build.sh --no-cache      # P0-2: ignore cached scene clips, recapture all
 #   bash scripts/build.sh --only c2       # P0-2: force-recapture scene c2, reuse the rest
 set -euo pipefail
@@ -32,7 +34,35 @@ step() {                       # step <percent> <label...>
   printf "\n[%s] %3d%%  %-28s %dm%02ds\n" "$bar" "$pct" "$label" $((el / 60)) $((el % 60))
 }
 
-[ -f brand.yaml ] || { echo "Missing brand.yaml — run /demo-video init or copy assets/brand.example.yaml"; exit 1; }
+# Edge TTS is the only voice provider with a Python package to check; ElevenLabs
+# is plain HTTP, and its key is checked by make-vo.py only when a line is uncached.
+require_voice() {
+  [ "$VOICE_PROVIDER" = "edge-tts" ] || return 0
+  "$PY" -c "import edge_tts" 2>/dev/null || { echo "Missing: pip install --user edge-tts"; exit 1; }
+}
+
+link_node_modules() {
+  [ -e node_modules ] || ln -s "$ROOT/node_modules" node_modules 2>/dev/null || cp -r "$ROOT/node_modules" node_modules
+}
+
+# Local server for Playwright HTML scenes (serves .build/)
+start_server() {
+  if ! curl -s -o /dev/null http://localhost:8765/; then
+    "$PY" -m http.server 8765 >/dev/null 2>&1 &
+    SERVER_PID=$!
+    trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+    sleep 1
+  fi
+}
+
+middle_frame() {               # middle_frame <clip> <out.jpg>
+  local dur
+  dur=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$1" 2>/dev/null) || return 1
+  ffmpeg -y -v error -ss "$(awk -v d="$dur" 'BEGIN { print d / 2 }')" -i "$1" -frames:v 1 \
+    -vf scale=640:-2 "$2" </dev/null 2>/dev/null && [ -s "$2" ]
+}
+
+[ -f brand.yaml ] || { echo "Missing brand.yaml, run /demo-video init or copy assets/brand.example.yaml"; exit 1; }
 
 # Stale-artifact guard: a project root can accumulate an OLD vo-words.json
 # from a previous skill version or a hand-run script. Nothing in the build
@@ -60,13 +90,16 @@ if [ -f "$ROOT/vo.mp3" ]; then
 fi
 
 # ─── Flags ──────────────────────────────────────────────────────────────
-PLAN_ONLY=0; NO_CACHE=0; ONLY=""
+PLAN_ONLY=0; PREVIEW=0; NO_CACHE=0; ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --plan)            PLAN_ONLY=1 ;;
+    --preview)         PREVIEW=1 ;;
     --no-cache|--force) NO_CACHE=1 ;;
     --only)            shift; ONLY="${1:-}" ;;
     --only=*)          ONLY="${1#--only=}" ;;
+    --approve-spend)   shift; export DEMO_APPROVE_SPEND="${1:-}" ;;
+    --approve-spend=*) export DEMO_APPROVE_SPEND="${1#--approve-spend=}" ;;
     *) echo "Unknown argument: $1" >&2; exit 1 ;;
   esac
   shift
@@ -102,22 +135,41 @@ fi
 # ─── 1. Compile brand → .build/ + copy runtime scripts ──────────────────
 step 10 "Compiling brand.yaml"
 "$PY" "$SKILL_SCRIPTS/apply-brand.py" --brand brand.yaml --templates templates --out "$BUILD"
-cp "$SKILL_SCRIPTS"/{make-vo.py,make-captions.py,make-music.sh,plan-scenes.py,build-scenes.sh,assemble.sh,mix-final.sh,burn-captions.sh,record-frame.mjs,record-graph.mjs,record-endcards.mjs,record-browser.mjs,cut-clip.py,make-before-after.py,make-auth.mjs,timing_util.py,check-timing.py,dry-run-plan.py,normalize-clip.py,scene_cache.py,prereqs.py,autofit.py,mascot_data.py,render-mascot.py,resolve-mascot-timeline.py,overlay-mascot.py,mascot_brand.py,shade_sprite.py,import-spritesheet.py,gen-pixellab.py,diorama_layout.py,make-diorama.py,diorama_plan.py,fetch-music.py,glow_check.mjs,paint_guard.mjs,chromium_launch.mjs,verify-final.py} "$BUILD/"
+cp "$SKILL_SCRIPTS"/{make-vo.py,make-captions.py,make-music.sh,plan-scenes.py,build-scenes.sh,assemble.sh,mix-final.sh,burn-captions.sh,record-frame.mjs,record-graph.mjs,record-endcards.mjs,record-browser.mjs,cut-clip.py,make-before-after.py,make-auth.mjs,timing_util.py,say_plan.py,fit-scenes.py,check-timing.py,dry-run-plan.py,normalize-clip.py,scene_cache.py,prereqs.py,autofit.py,mascot_data.py,render-mascot.py,resolve-mascot-timeline.py,overlay-mascot.py,mascot_brand.py,shade_sprite.py,import-spritesheet.py,gen-pixellab.py,diorama_layout.py,make-diorama.py,diorama_plan.py,fetch-music.py,glow_check.mjs,paint_guard.mjs,chromium_launch.mjs,verify-final.py,make-storyboard.py,shot-still.mjs,render-blender.py,elevenlabs_api.py,vo_audio.py,spend-gate.py,music_plan.py,make-music-elevenlabs.py} "$BUILD/"
 mkdir -p "$BUILD/videos"
 
 cd "$BUILD"
 export DEMO_CONFIG=config.json
 # Library music: the CC0 manifest lives with the skill assets, not the vendored scripts.
 export DEMO_MUSIC_MANIFEST="$SKILL_ASSETS/music/manifest.yaml"
+export DEMO_BLENDER_KIT="$SKILL_ASSETS/blender"
 # The pipeline runs from .build; export the project root so plan-scenes can
 # resolve user-relative scene source clips (e.g. before_after footage/*.mp4)
-# against it — same as the backdrop handling above.
+# against it: same as the backdrop handling above.
 export DEMO_ROOT="$ROOT"
 # Mascot overlay phase needs the global speedup to time its timeline correctly.
 export DEMO_SPEEDUP=$("$PY" -c "import json;print(json.load(open('config.json')).get('scenes',{}).get('speedup',1.0))")
+VOICE_PROVIDER=$("$PY" -c "import json;print(json.load(open('config.json')).get('voice',{}).get('provider','edge-tts'))")
+VO_LABEL="Edge TTS"; [ "$VOICE_PROVIDER" = "elevenlabs" ] && VO_LABEL="ElevenLabs"
 
-# Resolve the scene plan early (cheap) — drives both --plan and the arc-aware gate.
+# Resolve the scene plan early (cheap): drives both --plan and the arc-aware gate.
 "$PY" plan-scenes.py
+
+# A director film builds only the script its storyboard was made from, checked
+# before the spend gate so a stale script is never offered for approval.
+[ "$PLAN_ONLY" = "1" ] || [ "$PREVIEW" = "1" ] || "$PY" make-storyboard.py --check || exit $?
+
+# ─── ElevenLabs spend gate: cost estimate/refusal, no network I/O ──────
+# --plan shows what WOULD be billed (estimate); a real build refuses any
+# uncached billed call before any render/network I/O (check) unless the
+# operator has approved the exact code shown, via --approve-spend/DEMO_APPROVE_SPEND.
+if [ "$PLAN_ONLY" = "1" ]; then
+  "$PY" spend-gate.py estimate
+elif [ "$PREVIEW" = "1" ]; then
+  "$PY" spend-gate.py check --voice-only
+else
+  "$PY" spend-gate.py check
+fi
 
 # ─── --plan: dry run (estimate VO + video length), then exit ────────────
 if [ "$PLAN_ONLY" = "1" ]; then
@@ -131,16 +183,88 @@ if [ -d "$ROOT/mockups" ]; then
   cp "$ROOT"/mockups/*.html . 2>/dev/null || true
 fi
 
+# ─── --preview: storyboard with the real voice, then exit ───────────────
+# Never records a scene: a still comes from a current cached clip, a screen
+# recording's own file or a mockup screenshot, else the page shows a placeholder.
+if [ "$PREVIEW" = "1" ]; then
+  [ "$("$PY" -c "import json;print(bool(json.load(open('config.json')).get('director')))")" = "True" ] \
+    || { echo "--preview needs say: lines under scenes.sequence"; exit 1; }
+  require_voice
+  step 30 "Voiceover ($VO_LABEL)";  "$PY" make-vo.py
+  "$PY" fit-scenes.py
+  step 60 "Stills"
+  rm -rf .preview; mkdir -p .preview
+  HAVE_BROWSER=0
+  command -v node >/dev/null && [ -d "$ROOT/node_modules/playwright" ] && HAVE_BROWSER=1
+  SERVER_UP=0
+  # Empty fields are "-": read collapses runs of tabs.
+  "$PY" - > .preview/rows.tsv <<'PY'
+import json, os
+root = os.environ["DEMO_ROOT"]
+for s in json.load(open("scene-plan.json", encoding="utf-8"))["scenes"]:
+    src, url, settle = "-", "-", "800"
+    if s["type"] == "screen_recording":
+        src = s["source"]
+    elif s["type"] == "html_mockup":
+        src = os.path.join(root, s["html_source"]).replace("\\", "/")
+        # A card scene's page is rendered into .build, not the project.
+        if not os.path.isfile(src) and os.path.isfile(s["html_source"]):
+            src = s["html_source"]
+        url, settle = s["scene_spec"]["url"], str(s["scene_spec"]["settle_ms"])
+    elif s["type"] == "blender":
+        src = s["script"]
+        with open(f".scene-{s['id']}.json", "w", encoding="utf-8") as f:
+            json.dump({k: v for k, v in s.items() if k not in ("id", "type", "mp4")}, f)
+    print("\t".join([s["id"], s["type"], s["mp4"], src, url, settle]))
+PY
+  while IFS=$'\t' read -r id type mp4 src url settle <&3; do
+    still=".preview/$id.jpg"; reason=""
+    if [ "$type" != "screen_recording" ] && [ -f "$mp4.capture.mp4" ] \
+       && "$PY" scene_cache.py check scene-plan.json "$id" 2>/dev/null; then
+      middle_frame "$mp4.capture.mp4" "$still" || reason="frame grab failed"
+    elif [ "$type" = "screen_recording" ] || [ "$type" = "html_mockup" ]; then
+      if [ ! -f "$src" ]; then
+        reason="source file not found"
+      elif [ "$type" = "screen_recording" ]; then
+        middle_frame "$src" "$still" || reason="frame grab failed"
+      elif [ "$HAVE_BROWSER" = "0" ]; then
+        reason="needs node and Playwright"
+      else
+        if [ "$SERVER_UP" = "0" ]; then link_node_modules; start_server; SERVER_UP=1; fi
+        node shot-still.mjs "$url" "$still" "$settle" </dev/null >/dev/null 2>&1 || reason="screenshot failed"
+      fi
+    elif [ "$type" = "blender" ]; then
+      if [ ! -f "$src" ]; then
+        reason="shot script not found"
+      elif ! "$PY" render-blender.py --find >/dev/null; then
+        reason="needs Blender"
+      else
+        "$PY" render-blender.py --still ".scene-$id.json" "$still" --pct 25 </dev/null >/dev/null 2>&1 || reason="render failed"
+      fi
+    else
+      reason="no current clip; $type is not recorded in preview"
+    fi
+    rm -f ".scene-$id.json"
+    if [ -n "$reason" ]; then rm -f "$still"; echo "preview: no still for $id ($reason)"; fi
+  done 3< .preview/rows.tsv
+  step 90 "Storyboard";             "$PY" make-storyboard.py
+  cd "$ROOT"; mkdir -p videos
+  cp "$BUILD/videos/storyboard.html" videos/
+  echo ""
+  echo "Storyboard -> $ROOT/videos/storyboard.html"
+  exit 0
+fi
+
 # Mascot: resolve the art SOURCE into sprite frames in ./mascot. Three sources,
 # all converging on the same frames_dir contract the overlay reads:
-#   grid (default) — hand-authored pixel-grid mascot.json -> (optional shade) -> render
-#   sheet          — import an external sprite sheet + Aseprite-style frames JSON
-#   pixellab       — generate frames via the PixelLab API (paid; needs PIXELLAB_API_KEY)
+#   grid (default): hand-authored pixel-grid mascot.json -> (optional shade) -> render
+#   sheet: import an external sprite sheet + Aseprite-style frames JSON
+#   pixellab: generate frames via the PixelLab API (paid; needs PIXELLAB_API_KEY)
 MASCOT_ENABLED=$("$PY" -c "import json;m=json.load(open('config.json')).get('mascot',{});print(1 if m.get('enabled', bool(m)) else 0)")
 if [ "$MASCOT_ENABLED" = "1" ]; then
   # Clean slate every run: a prior build's sprites must never linger and overlay
   # silently when this run's source is skipped/missing (would render the wrong
-  # — or a "mascot-less" — scene with stale grid frames). Each source repopulates.
+  #, or a "mascot-less", scene with stale grid frames). Each source repopulates.
   rm -rf mascot mascot.json
   MASCOT_SOURCE=$("$PY" -c "import json;print(json.load(open('config.json')).get('mascot',{}).get('source','grid'))")
   case "$MASCOT_SOURCE" in
@@ -159,7 +283,7 @@ if [ "$MASCOT_ENABLED" = "1" ]; then
     fi
   elif [ "$MASCOT_SOURCE" = "pixellab" ]; then
     # Key resolution (env var or ~/.pixellab/credentials.json) is gen-pixellab's
-    # job — it fails soft with a clear message if absent, caught here as mascot-less.
+    # job: it fails soft with a clear message if absent, caught here as mascot-less.
     PROMPT=$("$PY" -c "import json;print(json.load(open('config.json')).get('mascot',{}).get('prompt',''))")
     NF=$("$PY" -c "import json;print(json.load(open('config.json')).get('mascot',{}).get('n_frames',6))")
     if [ -n "$PROMPT" ]; then
@@ -182,7 +306,7 @@ if [ "$MASCOT_ENABLED" = "1" ]; then
       fi
     fi
     if [ -f mascot.json ]; then
-      # Optional procedural shading (mascot.shade: true) — rim light + shadow +
+      # Optional procedural shading (mascot.shade: true): rim light + shadow +
       # eye catch-lights on a flat character, no art rework. In-place, reproducible.
       MASCOT_SHADE=$("$PY" -c "import json;print(1 if json.load(open('config.json')).get('mascot',{}).get('shade') else 0)")
       if [ "$MASCOT_SHADE" = "1" ]; then
@@ -205,36 +329,37 @@ echo "  Estimated build time: ~${EST_LO}-${EST_HI} min ($N_SCENES scenes). Live 
 # ─── 0b. Arc-aware prerequisite gate (full build) ───────────────────────
 # Playwright is always needed (end-card / graph / terminal-on-desk composite use it).
 command -v node >/dev/null || { echo "Missing: node"; exit 1; }
-python -c "import edge_tts" 2>/dev/null || { echo "Missing: pip install --user edge-tts"; exit 1; }
+require_voice
 [ -d "$ROOT/node_modules/playwright" ] || { echo "Missing: pnpm add playwright && pnpm exec playwright install chromium"; exit 1; }
 # VHS/Docker is needed ONLY for terminal / multi-agent scenes.
 if "$PY" prereqs.py needs-vhs scene-plan.json; then
   command -v vhs >/dev/null || command -v docker >/dev/null || {
-    echo "Missing: VHS (winget install charmbracelet.vhs) or Docker — required for terminal/multi-agent scenes"; exit 1; }
+    echo "Missing: VHS (winget install charmbracelet.vhs) or Docker, required for terminal/multi-agent scenes"; exit 1; }
+fi
+if "$PY" prereqs.py needs-blender scene-plan.json; then
+  "$PY" render-blender.py --find >/dev/null || {
+    echo "Missing: Blender (winget install BlenderFoundation.Blender, or set BLENDER=/path/to/blender)"; exit 1; }
+  [ -f "$DEMO_BLENDER_KIT/dvkit.py" ] || {
+    echo "Missing: blender kit folder (copy assets/blender from the skill into demo-video/blender)"; exit 1; }
 fi
 
 # ─── node_modules + backdrop into .build/ ───────────────────────────────
-[ -e node_modules ] || ln -s "$ROOT/node_modules" node_modules 2>/dev/null || cp -r "$ROOT/node_modules" node_modules
+link_node_modules
 BACKDROP_SRC="$("$PY" -c "import json;print(json.load(open('config.json'))['subs']['backdrop_source'])")"
 if [[ "$BACKDROP_SRC" == http* ]]; then
   echo "  downloading backdrop..."
-  curl -L -s -o videos/backdrop.jpg "$BACKDROP_SRC" || echo "  (backdrop download failed — frame uses bg color)"
+  curl -L -s -o videos/backdrop.jpg "$BACKDROP_SRC" || echo "  (backdrop download failed, frame uses bg color)"
 elif [ -f "$ROOT/$BACKDROP_SRC" ]; then
   cp "$ROOT/$BACKDROP_SRC" videos/backdrop.jpg
 elif [ -f "$BACKDROP_SRC" ]; then
   cp "$BACKDROP_SRC" videos/backdrop.jpg
 fi
 
-# Local server for Playwright HTML scenes (serves .build/)
-if ! curl -s -o /dev/null http://localhost:8765/; then
-  "$PY" -m http.server 8765 >/dev/null 2>&1 &
-  SERVER_PID=$!
-  trap "kill $SERVER_PID 2>/dev/null || true" EXIT
-  sleep 1
-fi
+start_server
 
 # ─── 2-8. Pipeline ──────────────────────────────────────────────────────
-step 26 "Voiceover (Edge TTS)";     "$PY" make-vo.py
+step 26 "Voiceover ($VO_LABEL)";    "$PY" make-vo.py
+"$PY" fit-scenes.py
 step 34 "Captions";                 "$PY" make-captions.py
 # P2-1: log in once if an auth block is configured (authed scenes reuse the session)
 if [ "$("$PY" -c "import json;print(bool(json.load(open('config.json')).get('auth',{}).get('login_url')))")" = "True" ]; then

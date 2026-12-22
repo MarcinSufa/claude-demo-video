@@ -1,4 +1,4 @@
-# brand.yaml — config for /demo-video
+# brand.yaml: config for /demo-video
 # All fields are optional and have sensible defaults.
 # See references/brand-config.md for the full schema.
 
@@ -54,7 +54,7 @@ logo:
 
 # ─── TYPOGRAPHY ──────────────────────────────────────────────────────────
 # Use Google Fonts names. The skill builds the <link> from these names AUTOMATICALLY
-# (per-family axes; unknown families load regular-only + warn — add them to FONT_SPECS
+# (per-family axes; unknown families load regular-only + warn: add them to FONT_SPECS
 # in apply-brand.py for italics/weights). Changing `display` actually changes the font.
 typography:
   display: "Newsreader"            # end-card wordmark serif
@@ -64,7 +64,7 @@ typography:
 
 # ─── VOICE ───────────────────────────────────────────────────────────────
 # Edge TTS voices: https://gist.github.com/BettyJJ/17cbaa1de96235a7f5773b8690a20462
-# Recommended: AndrewNeural (warm, confident — Anthropic-like)
+# Recommended: AndrewNeural (warm, confident: Anthropic-like)
 voice:
   provider: "edge-tts"
   voice_id: "en-US-AndrewNeural"   # try ChristopherNeural (authority), EricNeural (rational)
@@ -82,11 +82,21 @@ voice:
   #   MyProduct: "My Product"      # force a space/break
   #   kubectl: "kube control"      # expand jargon
 
+  # provider: "elevenlabs"         # PAID, opt-in: higher fidelity. See the cost-gate
+  #                                 # protocol in SKILL.md before enabling: build --plan
+  #                                 # shows exactly what's billed and prints an approval
+  #                                 # code; nothing is billed without --approve-spend <code>.
+  # voice_id: "21m00Tcm4TlvDq8ikWAM" # ElevenLabs voice id, NOT an edge-tts name
+  # model_id: "eleven_multilingual_v2"
+  # `rate` above is edge-tts only (ignored for elevenlabs). NEVER put an API
+  # key here: set ELEVENLABS_API_KEY (or DEMO_ELEVENLABS_ENV_FILE / .env);
+  # apply-brand.py refuses to compile a brand.yaml containing one.
+
 # ─── AUTH (optional) ───────────────────────────────────────────────────
 # Log in ONCE; scenes with `auth: true` reuse the session (no login UI on camera).
 # Two modes:
 #
-# 1) scripted (default) — replay the actions headlessly with credentials:
+# 1) scripted (default): replay the actions headlessly with credentials:
 # auth:
 #   login_url: "http://localhost:3000/login"
 #   actions:
@@ -95,7 +105,7 @@ voice:
 #     - { click: "button[type=submit]" }
 #   wait_for: "**/dashboard"        # URL glob OR a selector that confirms login landed
 #
-# 2) manual — opens a HEADED browser so YOU log in by hand (SSO / OIDC / 2FA — anything
+# 2) manual: opens a HEADED browser so YOU log in by hand (SSO / OIDC / 2FA, anything
 #    that can't be scripted, and NO credentials in this file). Saves the session and
 #    reuses it on later builds (delete .build/auth.json to log in again):
 # auth:
@@ -113,6 +123,13 @@ music:
   #   If the fetch fails the build warns and uses the procedural preset instead.
   # procedural: an offline synthesized pad + arpeggio for the same moods.
   # file: your own track. A missing file fails the build.
+  # mode: "elevenlabs"               # PAID, opt-in: a composed original track built
+  #   from the real assembled scene spans. Same cost-gate protocol as voice above
+  #   (SKILL.md); nothing billed without an explicit --approve-spend <code>.
+  # styles: ["instrumental", "cinematic ambient electronic", "warm analog"]  # optional
+  # negative_styles: ["harsh"]       # optional; vocals/silence/drops out always added
+  # max_seconds: 60                  # only needed if any scene has no `duration:` -
+  #   spend-gate otherwise predicts the budget from scene durations automatically.
   # file: "assets/track.mp3"
   # none: voice only.
   # The bed always matches the final video length (looped or trimmed, faded out).
@@ -127,11 +144,11 @@ music:
 backdrop:
   type: "image"                    # "image" | "color" | "gradient"
 
-  # For type: image — local path OR Unsplash URL
+  # For type: image: local path OR Unsplash URL
   source: "assets/backdrop.jpg"
   # Example Unsplash: https://images.unsplash.com/photo-1593642632559-0c6d3fc62b89?w=1920&h=1080&fit=crop&q=85
 
-  # For type: color — just set bg color
+  # For type: color: just set bg color
   # color: "#0a0705"
 
   blur: 4                          # 0 = sharp, 8 = strong depth-of-field
@@ -147,7 +164,7 @@ scenes:
 
   # ── HOW MANY SCENES? Three ways, most-explicit wins ──────────────────
   #
-  # 1) scenes.sequence — pick EXACTLY which scenes and how many (recommended).
+  # 1) scenes.sequence: pick EXACTLY which scenes and how many (recommended).
   #    Mix built-in names with custom scene objects. Any count >= 2.
   #    Built-in names: hero, typing, amnesia, graph, recall, multi-agent, endcards
   #
@@ -164,47 +181,50 @@ scenes:
   # sequence:               # → a BEFORE / AFTER task demo (the bug, then the fix)
   #   - hero
   #   - type: before_after
-  #     before: { source: "footage/before.mp4", label: "BEFORE — the bug" }
-  #     after:  { source: "footage/after.mp4",  label: "AFTER — the fix" }
+  #     before: { source: "footage/before.mp4", label: "BEFORE: the bug" }
+  #     after:  { source: "footage/after.mp4",  label: "AFTER: the fix" }
   #     layout: sequential      # or "side_by_side"; half_duration: 6 trims each half
   #   - endcards
   #
-  # 2) arc preset — a named shortcut that expands to a sequence:
+  # 2) arc preset: a named shortcut that expands to a sequence:
   arc: "memory-product-default"
   #    presets: "memory-product-default" (7), "short" (3: hero/graph/endcards),
   #             "problem-solution" (5: hero/amnesia/graph/recall/endcards)
   #
-  # 3) arc: "custom" + custom_scenes (below) — legacy all-custom list.
+  # 3) arc: "custom" + custom_scenes (below): legacy all-custom list.
 
-  # ─── CUSTOM ARC — real UI / feature demos ────────────────────────────
+  # ─── CUSTOM ARC: real UI / feature demos ────────────────────────────
   # Only used when arc: "custom". Mix any of these scene types:
-  #   browser_capture  — drive a REAL running app/site + record interactions
-  #   screen_recording — import an existing .mp4 (Screen Studio / OBS)
-  #   before_after     — a labeled BEFORE/AFTER comparison of two clips (task demos)
-  #   diorama          — N windows on a big canvas + an eased camera tour + a roaming mascot
-  #   html_mockup      — render a local HTML file (like built-in graph/endcards)
-  #   terminal         — built-in terminal scene (hero|input|amnesia|recall|agent:N)
-  #   graph            — built-in knowledge-graph scene
-  #   endcards         — built-in branded end cards
+  #   browser_capture: drive a REAL running app/site + record interactions
+  #   screen_recording: import an existing .mp4 (Screen Studio / OBS)
+  #   before_after: a labeled BEFORE/AFTER comparison of two clips (task demos)
+  #   diorama: N windows on a big canvas + an eased camera tour + a roaming mascot
+  #   html_mockup: render a local HTML file (like built-in graph/endcards)
+  #   terminal: built-in terminal scene (hero|input|amnesia|recall|agent:N)
+  #   graph: built-in knowledge-graph scene
+  #   endcards: built-in branded end cards
+  #   blender          (3D shot from a Python script run by Blender; director films)
+  # A sequence item with say: (its narration line) and note: makes a director film:
+  # see assets/director.example.yaml and references/director.md.
   #
-  # before_after — show a task's BEFORE (the bug) next to its AFTER (the fix).
+  # before_after: show a task's BEFORE (the bug) next to its AFTER (the fix).
   #   Each half is a clip path / { source } / or a browser_capture spec { url, actions, auth }.
   #   - type: before_after
-  #     before: { source: "footage/before.mp4", label: "BEFORE — the bug" }   # red banner
+  #     before: { source: "footage/before.mp4", label: "BEFORE: the bug" }   # red banner
   #     after:  { url: "http://localhost:5001/...", actions: [...], auth: true, label: "AFTER" }  # green, recorded
   #     layout: sequential   # before-then-after (default) | side_by_side
   #     half_duration: 8     # optional: trim each half to N seconds
   #
-  # diorama — N terminal/browser windows on a big canvas; an eased camera pans and
+  # diorama: N terminal/browser windows on a big canvas; an eased camera pans and
   #   zooms between them while the mascot hops window-to-window (the Claude "agent
   #   view" look). v1: windows are STATIC and the mascot is PLACED at window anchors
   #   (top | beside | on), not physics-walked. The canvas MUST be 16:9 (the camera
   #   frames a 16:9 region). Scene length defaults to the camera tour (sum of holds +
   #   transitions) unless `duration:` pins it. Heavier than a flat scene (canvas
   #   composite + camera pass). The global mascot's corner overlay is auto-suppressed
-  #   here — the diorama composites its own mascot on the canvas.
+  #   here: the diorama composites its own mascot on the canvas.
   #   - type: diorama
-  #     duration: 14                     # optional — else = the camera tour's length
+  #     duration: 14                     # optional: else = the camera tour's length
   #     canvas: { width: 2560, height: 1440, backdrop: "color=c=0x0a0705" }  # 16:9; backdrop: lavfi color= OR an image path
   #     windows:                         # each: id, top-left (x,y) + width (w) on the canvas; height follows the clip aspect
   #       - { id: worker,   source: "footage/worker.mp4",        x: 120,  y: 300, w: 1000, chrome: true }  # chrome: true draws a macOS title bar (dots + title) around the window
@@ -218,6 +238,14 @@ scenes:
   #         - { at: 0,  emotion: idle,      at_window: worker,   anchor: top }
   #         - { at: 5,  emotion: point,     at_window: reviewer, anchor: beside }   # hops worker -> reviewer (auto walk)
   #         - { at: 10, emotion: celebrate, at_window: reviewer, anchor: top }
+  #
+  # card: an html_mockup filled from a template in your palette and fonts (no HTML to write).
+  #   card: replaces source:. Cards: title { title, subtitle }, problem { title, label, body,
+  #   meta: [up to 4] }, metric { before: { value, caption }, after: { value, caption }, label },
+  #   evidence { image (path from this folder), caption, zoom: { x: 0..1, y: 0..1, scale: 1..4 } },
+  #   cta { title, command, url }. Unknown or missing fields stop the build.
+  #   - { type: html_mockup, card: metric, duration: 4,
+  #       fields: { label: "Trucks per order", before: { value: "2", caption: "trucks" }, after: { value: "1", caption: "truck" } } }
   custom_scenes:
     - type: browser_capture
       url: "http://localhost:3000/dashboard"   # real app, or https://yoursite.com
@@ -284,12 +312,12 @@ end_cards:
 #   position: bottom-right  # bottom-left | top-right | top-left
 #   scale: 1.0
 #   shade: true             # CHOICE: flat vs shaded. Omit or false = flat fills (default);
-#                           # true = procedural depth (shader v2): hue-shifted ramp —
+#                           # true = procedural depth (shader v2): hue-shifted ramp:
 #                           # warm highlight rim + cool two-step shadow + boundary
 #                           # dither + eye catch-lights. Flat fills look painted,
 #                           # not just dimmed. No art rework; works on any flat
 #                           # character with body/eyes slots. (Dither on by default.)
-# Art source (mascot.source) — where the sprites come from. Default "grid".
+# Art source (mascot.source): where the sprites come from. Default "grid".
 #   source: grid            # hand-authored pixel-grid mascot.json (default; the block above)
 #   # source: sheet         # import an external sprite sheet + Aseprite-style frames JSON:
 #   #   sheet: mascot-sheet.png
@@ -302,7 +330,7 @@ end_cards:
 #     mascot: { before: panic, after: celebrate }
 #   - type: browser_capture
 #     mascot: { enabled: false }
-# Keyframe choreography — time-stamp emotions and positions within a single scene:
+# Keyframe choreography: time-stamp emotions and positions within a single scene:
 #   - type: html_mockup
 #     source: mockups/board.html
 #     duration: 15

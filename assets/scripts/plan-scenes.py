@@ -1,4 +1,4 @@
-"""plan-scenes.py — resolve the scene sequence into an ordered build plan.
+"""plan-scenes.py: resolve the scene sequence into an ordered build plan.
 
 Reads .build/config.json, emits .build/scene-plan.json: an ordered list of scene
 descriptors that build-scenes.sh builds and assemble.sh crossfades.
@@ -31,7 +31,7 @@ def should_warmup(url, explicit=None):
 def resolve_source(path):
     """Resolve a user-supplied scene clip path so it's reachable from the .build
     cwd the pipeline runs in. A relative path is taken relative to the project root
-    (DEMO_ROOT, set by build.sh) — the same base the user wrote it against and the
+    (DEMO_ROOT, set by build.sh), the same base the user wrote it against and the
     same base build.sh resolves the backdrop against. Absolute paths pass through.
     When DEMO_ROOT is unset (standalone/tests) the path is returned unchanged."""
     root = os.environ.get("DEMO_ROOT")
@@ -84,9 +84,9 @@ def mascot_stub(mascot_cfg, entry, scene_override):
         enabled = False  # off by default on endcards (spec)
     if "enabled" in ov:
         enabled = bool(ov["enabled"])
-    if entry.get("type") == "diorama":
+    if entry.get("type") in ("diorama", "blender"):
         enabled = False  # diorama composites its mascot on the canvas (window-relative
-        #                  keyframes) inside make-diorama — never the corner overlay phase
+        #                  keyframes) inside make-diorama: never the corner overlay phase
     stub = {
         "enabled": enabled,
         "character": mascot_cfg.get("character", "octopus"),
@@ -136,7 +136,7 @@ def resolve_sequence(seq, ctx=None):
     This is the single mechanism for ANY scene count + order.
 
     Note: built-in string scene names (e.g. "hero", "graph") don't support per-scene
-    ``mascot:`` overrides — use the dict form ``{"type": ..., "mascot": {...}}`` for that.
+    ``mascot:`` overrides, use the dict form ``{"type": ..., "mascot": {...}}`` for that.
     The global ``mascot:`` block in brand.yaml still applies to all scenes."""
     ctx = ctx or {}
     plan = []
@@ -175,7 +175,7 @@ def custom_arc(custom_scenes, start_index=0, ctx=None):
                 "warmup": should_warmup(sc["url"], sc.get("warmup")),
                 # P2-1: reuse the saved login session (storageState from the auth block)
                 "auth": bool(sc.get("auth", False)),
-                # Trim the head of the clip (ms) — skip a slow app boot/auth splash.
+                # Trim the head of the clip (ms): skip a slow app boot/auth splash.
                 # Unset → record-browser auto-trims to ~1s before the app was ready.
                 "trim_start_ms": sc.get("trim_start_ms"),
                 # Frame the change: crop+zoom the output to a selector / explicit rect.
@@ -267,9 +267,13 @@ def custom_arc(custom_scenes, start_index=0, ctx=None):
             entry["mascot"] = {"keyframes": kf} if kf else None
             if any(w.get("chrome") for w in entry["windows"]):   # chrome bar colours, in the
                 entry["chrome_style"] = (ctx or {}).get("chrome_style", {})  # cached entry
+        elif t == "blender":
+            entry["script"] = os.path.abspath(resolve_source(sc["script"])).replace("\\", "/")
+            entry["samples"] = int(sc.get("samples", 48))
+            entry["pct"] = int(sc.get("pct", 100))
         else:
             sys.exit(f"Unknown custom scene type: {t}")
-        # P0-3: optional explicit duration — build-scenes.sh normalizes the clip to
+        # P0-3: optional explicit duration: build-scenes.sh normalizes the clip to
         # this exact length (trim/freeze-pad) so VO<->video alignment is deterministic.
         # Not applied to screen_recording (would mutate the user's source file).
         if sc.get("duration") is not None and t != "screen_recording":
@@ -280,17 +284,18 @@ def custom_arc(custom_scenes, start_index=0, ctx=None):
     return plan
 
 
-def retarget_screen_recording(entry):
+def retarget_screen_recording(entry, director=False):
     """screen_recording: never let the pipeline write onto the user's source
-    footage. When the mascot will overlay this scene, retarget the entry's
-    mp4 to a build-local copy (build-scenes.sh makes the copy)."""
-    if entry.get("type") == "screen_recording" and entry["mascot_plan"].get("enabled"):
+    footage. When the mascot will overlay this scene, or a director film will
+    fit it to its line, retarget the entry's mp4 to a build-local copy
+    (build-scenes.sh makes the copy)."""
+    if entry.get("type") == "screen_recording" and (entry["mascot_plan"].get("enabled") or director):
         entry["mp4"] = f"videos/{entry['id']}_screen.mp4"
 
 
 def main():
     if not os.path.exists(CONFIG):
-        sys.exit(f"Missing {CONFIG} — run apply-brand.py first")
+        sys.exit(f"Missing {CONFIG}, run apply-brand.py first")
     with open(CONFIG, encoding="utf-8") as f:
         cfg = json.load(f)
 
@@ -300,16 +305,16 @@ def main():
     # Context threaded into scene specs (e.g. palette bg for html_mockup flash guard).
     subs = cfg.get("subs", {})
     ctx = {"bg": subs.get("palette_bg", "#0a0705"),
-           # diorama window-chrome bar colours — carried into the diorama entry so a
+           # diorama window-chrome bar colours: carried into the diorama entry so a
            # palette change is part of the scene-cache fingerprint (busts a stale chrome clip).
            "chrome_style": {"bar_bg": subs.get("palette_end_card_bg", "#17171a"),
                             "rule": subs.get("palette_rule", "#2c2c32"),
                             "fg": subs.get("palette_fg", "#f4efe3")}}
 
     # Resolution priority (most explicit wins):
-    #   1. scenes.sequence  — exact ordered list, full scene-COUNT control
-    #   2. arc: custom       — scenes.custom_scenes
-    #   3. arc: <preset>     — expands to a built-in sequence
+    #   1. scenes.sequence: exact ordered list, full scene-COUNT control
+    #   2. arc: custom: scenes.custom_scenes
+    #   3. arc: <preset>: expands to a built-in sequence
     if scenes.get("sequence"):
         plan = resolve_sequence(scenes["sequence"], ctx)
         label = f"sequence[{len(plan)}]"
@@ -329,10 +334,11 @@ def main():
         sys.exit(f"Need >=2 scenes for crossfades, got {len(plan)}")
 
     mascot_cfg = cfg.get("mascot", {})
+    director = bool(cfg.get("director"))
     for entry in plan:
         ov = entry.pop("_mascot_override", None)
         entry["mascot_plan"] = mascot_stub(mascot_cfg, entry, ov)
-        retarget_screen_recording(entry)
+        retarget_screen_recording(entry, director)
 
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump({"arc": label, "scenes": plan}, f, indent=2)

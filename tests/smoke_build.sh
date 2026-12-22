@@ -118,6 +118,48 @@ fi
 grep -q "html_mockup" "$TMP/plan.log" || { cat "$TMP/plan.log"; fail "--plan did not resolve scenes"; }
 echo "   plan OK"
 
+rc=0; bash scripts/build.sh --preview > "$TMP/preview-refused.log" 2>&1 || rc=$?
+{ [ "$rc" = "1" ] && grep -qx -- "--preview needs say: lines under scenes.sequence" "$TMP/preview-refused.log"; } \
+  || { cat "$TMP/preview-refused.log"; fail "--preview on a film without say: lines exited $rc, expected the refusal"; }
+echo "   preview refusal OK"
+
+# Director film: every scene carries its own say: line, so --plan fits the scene
+# lengths to the estimated voice and must predict a length.
+DIRECTOR="$TMP/director"; mkdir -p "$DIRECTOR/footage"
+cp -r "$PROJ"/{scripts,templates,mockups,package.json} "$DIRECTOR/"
+# A 6 s recording the build fits to its line on a build-local copy, never in place.
+ffmpeg -y -v error -f lavfi -i "testsrc=s=1280x720:d=6" -pix_fmt yuv420p "$DIRECTOR/footage/flow.mp4"
+cat > "$DIRECTOR/brand.yaml" <<'Y'
+project: { name: "Smoke", url: "smoke.test", version_tag: "v0" }
+palette: { bg: "#0a0705", fg: "#dcd7cf", accent: "#dbaf71", rule: "#29231f", end_card_bg: "#1e1714" }
+logo: { wordmark_italic: "Smo", wordmark_roman: "ke" }
+typography: { display: "Newsreader", body: "Inter", mono: "JetBrains Mono" }
+voice: { provider: "edge-tts", voice_id: "en-US-AndrewNeural", leading_silence: 0.5 }
+music: { mode: "none" }
+backdrop: { type: "color", color: "#0a0705" }
+scenes:
+  sequence:
+    - { type: html_mockup, source: "mockups/a.html", say: "Smoke test scene one, with a spoken line." }
+    - { type: screen_recording, source: "footage/flow.mp4", say: "A recorded flow, fitted to its line." }
+    - { type: html_mockup, source: "mockups/b.html", duration: 2.5 }
+    - { type: html_mockup, source: "mockups/a.html", say: ["A second scene speaks twice.", "This is its last line."] }
+    - { type: html_mockup, card: metric, say: "A card from fields, in the brand colours.",
+        fields: { before: { value: "2", caption: "steps" }, after: { value: "1", caption: "step" } } }
+end_cards: { tagline: "Smoke.", spec_line: "a - b - c", url_pill: "smoke.test" }
+Y
+if ! (cd "$DIRECTOR" && bash scripts/build.sh --plan) > "$TMP/plan-director.log" 2>&1; then
+  cat "$TMP/plan-director.log"; fail "director --plan exited non-zero"
+fi
+grep -q "fit: estimated" "$TMP/plan-director.log" || { cat "$TMP/plan-director.log"; fail "director --plan did not fit the scenes"; }
+grep -q "Predicted video length: *~" "$TMP/plan-director.log" || { cat "$TMP/plan-director.log"; fail "director --plan predicted no length"; }
+grep -q "steps" "$DIRECTOR/.build/card-5.html" 2>/dev/null || fail "director --plan did not render the card scene to .build/card-5.html"
+echo "   director plan OK (card scene rendered)"
+
+rc=0; (cd "$DIRECTOR" && bash scripts/build.sh) > "$TMP/gate-director.log" 2>&1 || rc=$?
+{ [ "$rc" = "3" ] && grep -qx "No storyboard for this script. Run: bash scripts/build.sh --preview, show videos/storyboard.html to the user, and build after their OK." "$TMP/gate-director.log"; } \
+  || { cat "$TMP/gate-director.log"; fail "director build without a storyboard exited $rc, expected the gate (3)"; }
+echo "   storyboard gate OK"
+
 NM="${DEMO_SMOKE_NODE_MODULES:-}"
 [ -z "$NM" ] && [ -d "$SKILL/node_modules/playwright" ] && NM="$SKILL/node_modules"
 if ! have node || ! "$PY" -c "import edge_tts" 2>/dev/null || [ -z "$NM" ] || [ ! -d "$NM/playwright" ]; then
@@ -172,4 +214,117 @@ for f in footage/da.mp4 footage/db.mp4; do
     || fail "diorama mutated source footage in place ($f is ${fdur}s, expected ~4s)"
 done
 echo "   diorama OK ($DIO, ${DW}x${DH}); source footage intact"
+
+# Director tier: every scene fitted to its line, built twice (the second run
+# re-fits cached clips). The binding gate must pass, the user's recording must
+# stay untouched, and the voice must start at voice.leading_silence.
+cd "$DIRECTOR"
+ln -s "$NM" node_modules 2>/dev/null || cp -r "$NM" node_modules
+sha() { "$PY" -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$1"; }
+FLOW_SHA=$(sha footage/flow.mp4)
+if ! bash scripts/build.sh --preview > "$TMP/preview-first.log" 2>&1; then
+  tail -30 "$TMP/preview-first.log"; fail "director --preview before the build exited non-zero"
+fi
+for run in 1 2; do
+  if ! bash scripts/build.sh > "$TMP/build-director-$run.log" 2>&1; then
+    tail -30 "$TMP/build-director-$run.log"; fail "director build $run exited non-zero"
+  fi
+  grep -q "scene alignment OK" "$TMP/build-director-$run.log" || { tail -30 "$TMP/build-director-$run.log"; fail "director build $run: no scene alignment OK"; }
+done
+[ "$(sha footage/flow.mp4)" = "$FLOW_SHA" ] || fail "director build wrote to the source recording"
+FIRST=$(ffmpeg -hide_banner -i videos/final-framed.mp4 -af silencedetect=noise=-40dB:d=0.1 -f null - 2>&1 \
+  | sed -n 's/.*silence_end: *\([0-9.]*\).*/\1/p' | head -1)
+"$PY" -c "import sys; sys.exit(0 if 0.45 <= float('${FIRST:-0}') <= 0.85 else 1)" \
+  || fail "director film's first sound at ${FIRST:-none} s, expected 0.45-0.85 s (voice.leading_silence 0.5)"
+echo "   director build OK (built twice, source intact, first sound ${FIRST} s)"
+
+rm mockups/b.html
+# A blender scene appears only in the preview: the full build would need the kit folder.
+mkdir -p shots
+cat > shots/cube.py <<'SHOT'
+import os, sys
+import bpy
+argv = sys.argv[sys.argv.index("--") + 1:]
+out, opts = argv[0], dict(zip(argv[1::2], argv[2::2]))
+end = int(opts.get("--frames", 6))
+sc = bpy.context.scene
+sc.render.engine = "BLENDER_WORKBENCH"
+sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
+sc.render.resolution_percentage = int(opts["--pct"])
+sc.render.image_settings.file_format = "PNG"
+sc.frame_start, sc.frame_end = 1, end
+for f in (int(x) for x in opts["--still"].split(",")):
+    sc.frame_set(f)
+    sc.render.filepath = os.path.join(out, "s%04d.png" % f)
+    bpy.ops.render.render(write_still=True)
+SHOT
+"$PY" - <<'PY'
+import yaml
+brand = yaml.safe_load(open("brand.yaml", encoding="utf-8"))
+brand["scenes"]["sequence"].append({"type": "blender", "script": "shots/cube.py", "duration": 3, "samples": 1})
+yaml.safe_dump(brand, open("brand.yaml", "w", encoding="utf-8"), sort_keys=False)
+PY
+if ! bash scripts/build.sh --preview > "$TMP/preview.log" 2>&1; then
+  tail -30 "$TMP/preview.log"; fail "director --preview exited non-zero with a mockup file missing"
+fi
+grep -q "missing: mockups/b.html" "$TMP/preview.log" || { cat "$TMP/preview.log"; fail "--preview did not flag the missing mockup"; }
+grep -q 'data:audio/mpeg;base64,' videos/storyboard.html 2>/dev/null || fail "no videos/storyboard.html with the narration"
+scene_id() { "$PY" -c "import json,sys;print(next(s['id'] for s in json.load(open('.build/scene-plan.json'))['scenes'] if s['type']==sys.argv[1] and sys.argv[2] in s.get('html_source', s.get('script', ''))))" "$1" "$2"; }
+CARD=$(scene_id html_mockup card-)
+grep -q "card: metric" videos/storyboard.html || fail "storyboard does not name the card scene"
+grep -q "missing: card-" "$TMP/preview.log" && { cat "$TMP/preview.log"; fail "--preview flagged the card scene missing"; }
+[ -s ".build/.preview/$CARD.jpg" ] || { cat "$TMP/preview.log"; fail "--preview made no still for the card scene $CARD"; }
+SHOT_ID=$(scene_id blender cube.py)
+if "$PY" scripts/render-blender.py --find >/dev/null; then
+  [ -s ".build/.preview/$SHOT_ID.jpg" ] || { cat "$TMP/preview.log"; fail "--preview made no still for the blender scene $SHOT_ID"; }
+else
+  grep -q "preview: no still for $SHOT_ID (needs Blender)" "$TMP/preview.log" || { cat "$TMP/preview.log"; fail "--preview did not say why the blender scene has no still"; }
+fi
+echo "   director preview OK (videos/storyboard.html, missing mockup flagged, card and blender stills)"
+
+# Blender tier: a fresh scaffold laid out exactly as SKILL.md's init step, the
+# example shots copied into shots/, one blender scene (after a mockup) fitted to its line.
+if ! "$PY" "$ASSETS/scripts/render-blender.py" --find >/dev/null; then
+  echo "== blender smoke: SKIP (Blender not installed) =="
+  echo "SMOKE PASS"; exit 0
+fi
+echo "== blender smoke =="
+D="$TMP/blender-film"; A="$ASSETS"
+mkdir -p "$D"/{scripts,templates,mascots,music,mockups}
+cp "$A"/scripts/* "$D/scripts/"; cp -r "$A"/templates/* "$D/templates/"
+cp "$A"/mascots/*.json "$D/mascots/"; cp -r "$A"/music/* "$D/music/"
+cp -r "$A/blender" "$D/"
+cp "$A/brand.example.yaml" "$D/brand.yaml"; cp "$A/mockup.example.html" "$D/mockups/example.html"
+cp "$A/package.example.json" "$D/package.json"
+mkdir -p "$D/shots"; cp "$A"/blender/examples/{problem,verified,delivery_props}.py "$D/shots/"
+cat > "$D/brand.yaml" <<'Y'
+project: { name: "Smoke", url: "smoke.test", version_tag: "v0" }
+palette: { bg: "#0a0705", fg: "#dcd7cf", accent: "#dbaf71", rule: "#29231f", end_card_bg: "#1e1714" }
+logo: { wordmark_italic: "Smo", wordmark_roman: "ke" }
+typography: { display: "Newsreader", body: "Inter", mono: "JetBrains Mono" }
+voice: { provider: "edge-tts", voice_id: "en-US-AndrewNeural" }
+music: { mode: "none" }
+backdrop: { type: "color", color: "#0a0705" }
+scenes:
+  sequence:
+    - { type: html_mockup, source: "mockups/example.html", say: "A plain page opens the film." }
+    - { type: blender, script: "shots/verified.py", samples: 4, pct: 10, say: "One truck arrives and the site turns green." }
+end_cards: { tagline: "Smoke.", spec_line: "a - b - c", url_pill: "smoke.test" }
+Y
+cd "$D"
+ln -s "$NM" node_modules 2>/dev/null || cp -r "$NM" node_modules
+if ! bash scripts/build.sh --preview > "$TMP/preview-blender.log" 2>&1; then
+  tail -30 "$TMP/preview-blender.log"; fail "blender --preview exited non-zero"
+fi
+[ -f videos/storyboard.html ] || fail "blender --preview wrote no videos/storyboard.html"
+if ! bash scripts/build.sh > "$TMP/build-blender.log" 2>&1; then
+  tail -30 "$TMP/build-blender.log"; fail "blender build exited non-zero"
+fi
+read -r BCLIP BFIT <<< "$("$PY" -c "import json;s=next(s for s in json.load(open('.build/scene-plan.json'))['scenes'] if s['type']=='blender');print(s['mp4'], s['fit_duration'])" 2>/dev/null)"
+[ -f ".build/$BCLIP" ] || { tail -30 "$TMP/build-blender.log"; fail "no blender clip built (.build/$BCLIP)"; }
+BDUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 ".build/$BCLIP" 2>/dev/null)
+"$PY" -c "import sys; sys.exit(0 if abs(float('${BDUR:-0}') - float('${BFIT:-0}')) <= 0.05 else 1)" \
+  || fail "blender clip is ${BDUR}s, its fit_duration is ${BFIT}s"
+nonblank ".build/$BCLIP" 0.5 || fail "blender clip looks blank"
+echo "   blender OK (.build/$BCLIP, ${BDUR}s, fit ${BFIT}s)"
 echo "SMOKE PASS"
