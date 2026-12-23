@@ -28,6 +28,10 @@ MUSIC_VOL=0.45
 VOICE_DELAY_MS=200
 [ -f "$CFG" ] && VOICE_DELAY_MS=$("$PY" -c "import json;print(round(float(json.load(open('$CFG')).get('voice',{}).get('leading_silence',0.2))*1000))")
 
+# A timeline film is delivered with this sound; any other film encodes it once more later.
+AUDIO_ARGS="-c:a aac -b:a 192k"
+[ "${DEMO_TIMELINE:-}" != "1" ] || AUDIO_ARGS=$("$PY" delivery.py args audio)
+
 VIDEO_DUR=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$VIDEO")
 
 # ── P0-1 safety net: never silently truncate narration ──
@@ -41,7 +45,7 @@ if [ -f .music-none ] || [ ! -f "$MUSIC" ]; then
   ffmpeg -y -hide_banner -loglevel error \
     -i "$VIDEO" -i "$VO" \
     -filter_complex "[1:a]adelay=${VOICE_DELAY_MS}|${VOICE_DELAY_MS},volume=1.0,apad,loudnorm=I=-16:LRA=11:TP=-1.5[aout]" \
-    -map 0:v -map "[aout]" -c:v copy -c:a aac -b:a 192k -ar 48000 -t "$VIDEO_DUR" "$OUT"
+    -map 0:v -map "[aout]" -c:v copy $AUDIO_ARGS -ar 48000 -t "$VIDEO_DUR" "$OUT"
 else
   # ── Voice + music bed (sidechain ducked) ──
   echo "Mixing: voice + music (vol ${MUSIC_VOL}, sidechain ducked)"
@@ -53,7 +57,7 @@ else
       [music][voiceDuck]sidechaincompress=threshold=0.04:ratio=4:attack=15:release=300:makeup=1[ducked];\
       [ducked][voice]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,\
         loudnorm=I=-16:LRA=11:TP=-1.5[aout]" \
-    -map 0:v -map "[aout]" -c:v copy -c:a aac -b:a 192k -ar 48000 -t "$VIDEO_DUR" "$OUT"
+    -map 0:v -map "[aout]" -c:v copy $AUDIO_ARGS -ar 48000 -t "$VIDEO_DUR" "$OUT"
 fi
 
 echo ""

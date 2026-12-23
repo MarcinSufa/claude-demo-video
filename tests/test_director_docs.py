@@ -1,6 +1,7 @@
 """The director film docs: the example file compiles, plans and fits with no
 source file present, SKILL.md keeps the director order, and the new docs
 carry no em or en dash."""
+import glob
 import importlib.util
 import os
 import re
@@ -111,6 +112,26 @@ class DirectorDocs(unittest.TestCase):
         owned = [w["end"] - w["start"] for w in windows]
         self.assertEqual(sp.lint(items, lines, owned, brand["project"]["target_seconds"], measured=False),
                          [(None, "pace is estimated: run --preview for measured pace")])
+
+    def test_the_docs_do_not_hand_out_scenery_or_limit_3d(self):
+        docs = [SKILL, EXAMPLE, EXAMPLE_60] + sorted(glob.glob(os.path.join(ROOT, "references", "*.md")))
+        for path in docs:
+            with self.subTest(path=os.path.basename(path)), open(path, encoding="utf-8") as f:
+                self.assertNotRegex(f.read(), r"delivery_props|problem\.py|verified\.py|(?i:at most (2|two) shots)"
+                                              r"|(?i:copy (an example|it and replace|`?blender/examples))")
+
+    def test_the_docs_do_not_rank_pictures_or_promise_one_look(self):
+        docs = [SKILL, os.path.join(ROOT, "README.md")] + sorted(glob.glob(os.path.join(ROOT, "references", "*.md")))
+        for path in docs:
+            with self.subTest(path=os.path.basename(path)), open(path, encoding="utf-8") as f:
+                self.assertNotRegex(f.read(), r"(?i:first that fits:|in the polished aesthetic|produced look"
+                                              r"|avoid pure (black|white)|grain,\s+noise and constant motion)")
+
+    def test_the_example_world_is_complete(self):
+        with open(EXAMPLE, encoding="utf-8") as f:
+            brand = yaml.safe_load(f)
+        world = ab.runtime_config(brand, {"crossfade": "0.6"}, {})["world"]
+        self.assertEqual(set(world), {"place", "hero", "props", "palette", "why"})
 
     def test_no_dashes_in_new_docs(self):
         for path in (DIRECTOR_DOC, EXAMPLE, EXAMPLE_60, SCRIPT_DOC, SKILL):

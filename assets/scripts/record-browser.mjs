@@ -24,6 +24,7 @@
 //                                 //   END of the scene (so a dialog opened mid-scene is on
 //                                 //   screen). Also accepts { "selector": "…", "pad": 40 }
 //                                 //   or an explicit { "x":.., "y":.., "width":.., "height":.. }.
+//   "quality": "small",           // or "high": CRF 18 instead of the small file
 //   "actions": [
 //     { "hover": ".sidebar-item" },
 //     { "click": "button.new", "glow": true },             // glow: pulse the target
@@ -52,6 +53,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, basename } from 'node:path';
 import { actionLabel, glowTarget, selectorCountError } from './glow_check.mjs';
+import { needsCut, videoArgs } from './delivery.mjs';
 import { KEEPALIVE_JS, isBlankWhite } from './paint_guard.mjs';
 
 const sceneFile = process.argv[2];
@@ -69,6 +71,9 @@ const VID_DIR = join(OUT_DIR, '.webm-tmp');
 const SETTLE = scene.settle_ms ?? 1200;
 const TAIL = scene.tail_ms ?? 1500;
 const WANT_CURSOR = scene.cursor !== false;
+// A build sets DEMO_CLIP_QUALITY=high: its clips are compressed once, in the finished film.
+const QUALITY = process.env.DEMO_CLIP_QUALITY ?? scene.quality ?? 'small';
+const ENCODE = videoArgs(QUALITY);
 const CLIP = scene.clip ?? null;   // crop+zoom the output to the changed UI region
 
 mkdirSync(OUT_DIR, { recursive: true });
@@ -317,12 +322,13 @@ const webm = join(VID_DIR, webms[0].f);
 // expressed relative to the trimmed clip. Reuse it for the ffmpeg head trim.
 const readyLabel = (navOk && Number.isFinite(readyAt)) ? `~${readyAt.toFixed(1)}s` : '(nav incomplete)';
 console.log(`  ready ${readyLabel} · trimming first ${trimStart.toFixed(1)}s`);
+// cut-clip.py encodes again when an action asks for speed or zoom: leave the small encode to it.
+const focused = needsCut(events);
 const res = spawnSync('ffmpeg', [
   '-y', '-hide_banner', '-loglevel', 'error',
   '-ss', String(trimStart), '-i', webm,
   ...(cropFilter ? ['-vf', cropFilter] : []),
-  '-c:v', 'libx264', '-preset', 'slow', '-crf', '18',
-  '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+  ...(focused ? videoArgs('high') : ENCODE), '-movflags', '+faststart',
   OUTPUT,
 ], { stdio: 'inherit' });
 if (res.status !== 0) { console.error('ffmpeg failed'); process.exit(1); }
@@ -352,6 +358,9 @@ if (isBlankWhite(firstYavg, scene.bg)) {
 // Emit the events sidecar next to the clip (cut-clip.py reads <output>.events.json).
 // Times are relative to the trimmed OUTPUT clip. Inert unless an action set speed/zoom.
 writeFileSync(`${OUTPUT}.events.json`, JSON.stringify(
-  { output: OUTPUT, viewport: { width: W, height: H }, trimStart, events }, null, 1));
+  { output: OUTPUT, viewport: { width: W, height: H }, trimStart, encode: ENCODE, events }, null, 1));
 
-console.log(`Done -> ${OUTPUT}`);
+if (focused && !process.env.DEMO_CLIP_QUALITY) {
+  console.log(`  speed/zoom are applied, and the file made small, by: cut-clip.py ${OUTPUT}`);
+}
+console.log(`Done -> ${OUTPUT} (${(statSync(OUTPUT).size / 1e6).toFixed(2)} MB)`);

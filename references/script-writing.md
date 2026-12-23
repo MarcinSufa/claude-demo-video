@@ -3,7 +3,7 @@
 Read this before writing the `say:` and `note:` lines of a director film. It turns
 "make me a 60 s film" into a story of five beats, one line per scene, checked by
 `bash scripts/build.sh --plan` before any voice is made. A worked 60 s example is
-`assets/director.60s.example.yaml`; copy it and replace the lines.
+`assets/director.60s.example.yaml`: it shows the format and the pacing, not a look to reuse.
 
 ## 1. Ask five questions, once
 
@@ -14,15 +14,14 @@ a missing answer gets the default in brackets, and the plan says which default w
 2. What should they do after watching? [visit the URL in `project.url`]
 3. How long (30, 60, 90 s)? [60 s]
 4. The one thing the viewer must remember. [the main thing the app does, in one sentence]
-5. What real material exists (app recordings, a live URL, screenshots, numbers with a source)? [none: cards and mockups only]
+5. What real material exists (app recordings, a live URL, screenshots, numbers with a source)? [none: cards, mockups or 3D, no recordings]
 
 Do not ask about the voice or 3D. Decide them and state them in the plan, so the user
 can override in one line:
 
 - Voice: free Edge TTS (`en-US-AndrewNeural`), unless the user asked for ElevenLabs or
   a voice id is already in `brand.yaml`.
-- 3D: none, unless the user asked for it or a line describes something with no screen
-  (a place, a physical process, an abstract flow) and the user agrees.
+- 3D: where the story gains from it, from no shot to the whole film. Give its render time as a cost.
 
 ## 2. Fit the story to the length
 
@@ -55,17 +54,17 @@ for at most 12 s; split a longer one.
 
 ## 4. Pick a picture per scene
 
-Take the first that fits:
+Real UI for what the app does. For every other line the story decides: there is no order of preference
+between the rest, and one film can mix them or be told in one of them throughout.
 
-1. A real app recording (`screen_recording` of the user's clip, or `browser_capture` of
-   a live URL) when the line names something the app does.
-2. A card template when the line is a claim, a number or a call to action: `title` (the
-   hook or a breath), `problem` (what goes wrong today), `metric` (a before and after
-   number), `evidence` (a real screenshot, zoomed), `cta` (the close). Fields:
-   `references/director.md` (Card templates).
-3. A `source:` HTML mockup when the screen is private, slow or not built yet.
-4. A 3D shot (`type: blender`) only when the line describes something with no screen and
-   the user agreed to 3D. At most two shots, about 10 s in total.
+- A real app recording (`screen_recording` of the user's clip, or `browser_capture` of
+  a live URL): whenever the line names something the app does and it can be recorded.
+- A card template when the line is a claim, a number or a call to action: `title` (the
+  hook or a breath), `problem` (what goes wrong today), `metric` (a before and after
+  number), `evidence` (a real screenshot, zoomed), `cta` (the close). Fields:
+  `references/director.md` (Card templates).
+- A `source:` HTML mockup when the screen is private, slow or not built yet.
+- A 3D shot (`type: blender`) for a place, an object, a process or an idea, or for the whole story.
 
 ## 5. Write the note
 
@@ -83,7 +82,7 @@ anyway: it is what the storyboard placeholder shows.
 
 Then write `brand.yaml` (scenes with `say:` and `note:`, card fields if the picture is a
 card) and the plan for the user: the five answers or their defaults, the voice, 3D or
-not, and the word count against the budget.
+not, the `world:` if 3D (`references/director.md`, World), and the word count against the budget.
 
 ## 7. Lint: `bash scripts/build.sh --plan`
 

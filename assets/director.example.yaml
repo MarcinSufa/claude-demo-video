@@ -1,16 +1,24 @@
 # director.example.yaml: a complete director film (references/director.md).
 # Every scene carries its own narration (say:) and a one-line note: of what the
 # picture shows. Scene lengths follow the measured voice; only a silent scene
-# sets duration:. Start here, write say: and note: first, run
+# sets duration:. It shows the format: the story, palette, fonts and world of your film
+# are your own. Write say: and note: first, run
 # `bash scripts/build.sh --preview`, and make the pictures after the story is agreed.
 #
-# The two blender shots are the kit examples: copy blender/examples/*.py into shots/
-# (or write your own on blender/dvkit.py). footage/flow.mp4 is your own app recording.
+# The two blender shots do not exist: each film models its own (references/director.md,
+# World). footage/flow.mp4 is your own app recording.
 
 project:
   name: "Order to delivery"
   url: "example.com"
   target_seconds: 30               # the storyboard shows the total against this
+
+world:                             # needed because of the blender scenes
+  place: "The delivery gate of one customer, early morning"
+  hero: "The order slip that the trucks follow"
+  props: ["two trucks", "gate", "order slip"]
+  palette: "Cool dawn greys, one warm lamp on the slip"
+  why: "The story is one order that brings two trucks to one customer"
 
 palette:
   bg: "#0a0705"
@@ -37,7 +45,7 @@ music: { mode: library, style: calm }
 scenes:
   sequence:
     - type: blender
-      script: shots/problem.py
+      script: shots/opening.py
       note: "Two trucks drive to one site; only one load was ordered."
       say: "One order. Two trucks arrive. The customer only wanted one."
 
@@ -63,7 +71,7 @@ scenes:
       say: "Here is the fixed flow. Save the order, and one delivery is planned."
 
     - type: blender
-      script: shots/verified.py
+      script: shots/closing.py
       note: "One truck arrives, a check mark lands over the site."
       say: "One order, one truck, verified."
 

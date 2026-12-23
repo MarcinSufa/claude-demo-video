@@ -29,6 +29,8 @@ mix-final.sh      → ⚠ timing gate (check-timing.py) → voice + ducked music
 burn-captions.sh  → final-with-captions.mp4
 verify-final.py   → ⚠ blocks on duration drift, missing/silent audio, white flash
 record-frame.mjs  → Playwright snapshot + ffmpeg overlay → final-framed.mp4
+delivery.py       → small copy of final-with-captions.mp4 in videos/ (`output.quality`), sizes printed
+scenery.py        → (3D) world + reuse check before recording; the film's scenery is recorded after a build
 ```
 
 Timing safety net: `mix-final.sh` cuts the voice to the video length, so `check-timing.py`
@@ -180,6 +182,8 @@ demo-video/
 │   ├── say_plan.py             ← director film: scene length from its spoken line
 │   ├── fit-scenes.py           ← director film: fit_duration per scene after make-vo.py
 │   ├── make-storyboard.py      ← build.sh --preview storyboard + the --check gate
+│   ├── scenery.py              ← the film's world, and the check for reused 3D scenery (scenery_known.json)
+│   ├── delivery.py             ← encode settings of delivered files (delivery.mjs for the Node scripts)
 │   ├── shot-still.mjs          ← one still of a page for the storyboard
 │   ├── render-blender.py       ← blender scenes: frames or a storyboard still
 │   ├── build-scenes.sh

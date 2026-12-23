@@ -33,6 +33,7 @@ PY
 # P0-2 cache controls (passed through by build.sh)
 NO_CACHE="${DEMO_NO_CACHE:-0}"
 ONLY="${DEMO_ONLY:-}"
+export DEMO_CLIP_QUALITY=high   # clips are inputs of the film: only the finished film is made small
 
 # Read the plan on FD 3, NOT stdin: tools inside the loop (ffmpeg especially)
 # read stdin and would otherwise swallow the remaining scene rows, silently

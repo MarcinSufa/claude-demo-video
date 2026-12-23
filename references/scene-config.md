@@ -85,6 +85,9 @@ read as a blink) and `zoom` (a Ken Burns push onto the region that changed). The
 are written to a `<clip>.events.json` sidecar and applied by `cut-clip.py` after
 capture, a no-op when unused, so existing scenes are unaffected.
 
+A quick capture is a small file by default; `"quality": "high"` in its `scene.json` keeps CRF 18, for a
+clip that will go into a film. Clips a build records are always full quality.
+
 ```yaml
 actions:
   - { click: "button.save", glow: true }
@@ -167,12 +170,11 @@ Fields per template: `references/director.md`.
 
 ```yaml
 - type: blender
-  script: shots/problem.py   # relative to the brand.yaml folder
+  script: shots/opening.py   # relative to the brand.yaml folder
   samples: 48                # optional, default 48
   pct: 100                   # optional render scale, default 100
 ```
-Needs Blender on PATH. The shot script builds its scene on `blender/dvkit.py`; contract
-and a skeleton shot in `references/director.md`.
+Needs Blender on PATH, and a `world:` in `brand.yaml`. The shot script contract and the optional kit are in `references/director.md`.
 
 ### Warming up real routes (`browser_capture`)
 

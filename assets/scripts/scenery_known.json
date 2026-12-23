@@ -1,0 +1,20 @@
+{
+ "film": "the skill's old building-site example",
+ "functions": {
+  "4e3c8f5d65c66429": "_slab",
+  "e6ea8184a9ce2ead": "_rock",
+  "54591817a707be71": "_tuft",
+  "fa8b05714ffffc2b": "road",
+  "bf0d93b2bad6d795": "plant",
+  "7abe6d0015c8e5dc": "building_with_crane",
+  "0bab175e08ecff62": "scatter",
+  "ee8a31fd03cc8ebd": "truck",
+  "bf9ac7b88bc6184f": "badge",
+  "2e698564ef8fd217": "module-level code"
+ },
+ "kit": [
+  "2dad8c083e9b1e6e",
+  "423d561a866a3ea4",
+  "4fa6a42b82fbcdb2"
+ ]
+}

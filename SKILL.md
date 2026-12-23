@@ -15,11 +15,11 @@ Two ways to use it:
 
 Needs only **node + Playwright + ffmpeg** (no Python, no brand.yaml).
 Node resolves `playwright` from the script's own folder, so run the recorder from a folder
-where Playwright is installed: copy the three scripts next to a `node_modules` that has it.
+where Playwright is installed: copy the scripts below next to a `node_modules` that has it.
 
 ```bash
 mkdir -p /tmp/demo-capture && cd /tmp/demo-capture
-cp "${CLAUDE_SKILL_DIR}"/assets/scripts/{record-browser,glow_check,paint_guard,chromium_launch}.mjs .
+cp "${CLAUDE_SKILL_DIR}"/assets/scripts/{record-browser,glow_check,paint_guard,chromium_launch,delivery}.mjs .
 ln -s /path/to/app/node_modules node_modules       # reuse the app's Playwright, or:
 # npm init -y && npm install playwright && npx playwright install chromium   (pnpm works too)
 node record-browser.mjs scene.json
@@ -43,7 +43,7 @@ Minimal `scene.json` (paths are relative to the current folder):
 
 - Actions: `hover`, `click`, `fill`, `type`, `press`, `scroll`, `scroll_into_view`, `wait`, `waitToast`, `highlight`; `glow: true` pulses the target. Options: `clip` (crop to one element), `settle_ms`, `tail_ms`, `cursor`, `initScript`. Full list: `references/scene-config.md` → `browser_capture`.
 - A `glow`/`highlight` selector (CSS or Playwright: `button:has-text("Save")`, `role=button[name="Save"]`) must match exactly one element, or the recording stops and names the action, selector and count.
-- Output: the mp4 at `output` (default `videos/scene_browser.mp4`) plus `<output>.events.json`. Per-action `speed`/`zoom` are applied only by `python3 cut-clip.py <output>` (copy it too).
+- Output: a small mp4 at `output` (default `videos/scene_browser.mp4`) plus `<output>.events.json`. Per-action `speed`/`zoom` are applied only by `python3 cut-clip.py <output>` (copy it too). A clip that goes into a film: `"quality": "high"`.
 - Wrong browser build ("Executable doesn't exist", `chromium_headless_shell-12xx`): set `DEMO_CHROMIUM_PATH` to an installed Chromium/Chrome binary (`ls ~/.cache/ms-playwright/`). Do not patch `executablePath` in the scripts. More: `references/troubleshooting.md`.
 
 **Verify the result yourself** before reporting: check the length, then look at frames.
@@ -68,8 +68,8 @@ voice (`voice.provider: elevenlabs`), ElevenLabs Music (`music.mode: elevenlabs`
 *Cost-gate protocol* below, and PixelLab mascot art. The bundled `memory-product-default` arc (7 terminal scenes) is just an
 example; usually you compose scenes around the real app.
 
-Not for 5-minute tutorials (it targets ~50s) or pure motion graphics with no UI, terminal or mockup
-(a director film's 3D shots frame the app, they do not replace it).
+Not for 5-minute tutorials (it targets ~50s). A film may be all 3D when the story suits it; a real
+product's UI is always shown from real material, never redrawn in 3D.
 
 ## Workflow (full film)
 
@@ -98,23 +98,26 @@ Use it for a narrated film where each scene carries its own line, above all one 
    5. What real material exists (app recordings, a live URL, screenshots, numbers with a source)?
 
    Do not ask about the voice or 3D: decide them, state them in the plan, the user overrides in one line.
-2. After `init`, write `brand.yaml` from `assets/director.60s.example.yaml` (or the shorter
-   `assets/director.example.yaml`) by `references/script-writing.md`: five beats (hook,
+2. After `init`, write the story in `brand.yaml` by `references/script-writing.md`: five beats (hook,
    problem, solution, proof, close), about 2.5 words per second, `say:` and `note:` on every
    scene, a picture type per scene. No shots or recordings yet (a silent scene gets `duration:`).
+   `assets/director*.example.yaml` show the file format only: their colours, fonts and world are not yours.
+   Then derive the look from this story: palette, type and card art (a user's brand wins), and with
+   3D the `world:` (`references/director.md`, World). `python3 scripts/scenery.py recent` lists the
+   worlds of the last films; make a different one.
    Run `bash scripts/build.sh --plan` and fix what its `lint:` lines name (no voice is made).
 3. `bash scripts/build.sh --preview` (about a minute: voice, fit, stills; records nothing).
 4. Show `videos/storyboard.html` and the printed flags to the user and wait for their OK on
-   the story. Change lines, notes or order and preview again until they give it.
-5. Make the cards (`card:` fields), the 3D shots (copy `blender/examples/*.py` into `shots/`
-   or write one on the kit) and the recordings.
+   the story and its world. Change lines, notes or order and preview again until they give it.
+5. Make the cards (`card:` fields), the recordings and the 3D shots: every shot's scenery is modelled
+   from scratch for this film, with the kit or without it. The build stops on scenery of an earlier film.
 6. `bash scripts/build.sh --preview` again, show the storyboard, wait for the OK.
 7. `bash scripts/build.sh`. Exit 3 means no storyboard was made for this exact script: go
    back to step 6. A line that plays outside its scene fails the build and names the scene.
 
-## Timeline film (the produced look)
+## Timeline film (motion tied to words)
 
-When the film must look produced (a pitch, a launch) or the user says a director film looks too
+When the film needs motion tied to words inside a scene, or the user says a director film looks too
 plain: draw it as one HTML timeline rendered frame by frame, with motion tied to spoken words,
 a camera over real screenshots, flow diagrams and live labels on 3D shots. Story, voice and mix stay those
 of the director film; copy `assets/timeline/` into the project and write `film.js`. Read `references/timeline.md` first.
@@ -131,7 +134,7 @@ install commands. Full table and venv recipe: `references/setup.md`.
 
 `init` copies `assets/brand.example.yaml` (fully commented). Top-level keys: `project`,
 `palette`, `logo`, `typography`, `voice`, `music`, `backdrop`, `scenes`, `voiceover`,
-`end_cards`, optional `mascot`, `auth`, `verify`. The two that matter most:
+`end_cards`, optional `world`, `output`, `mascot`, `auth`, `verify`. The two that matter most:
 
 ```yaml
 scenes:
@@ -221,6 +224,8 @@ that genuinely exist.
 ## Output
 
 After `build` completes, the user has:
+Both films are small by default (`output: { quality: high }` in `brand.yaml` for a big master).
+
 - `videos/final-framed.mp4`: share this on Twitter / LinkedIn / landing page
 - `videos/final-with-captions.mp4`: same but full-screen (no terminal frame)
 - `videos/captions.srt`: upload to YouTube for accessibility / SEO
@@ -234,8 +239,8 @@ drift; `DEMO_STRICT_SCRIPTS=1` makes it fatal.
 ## References (read on demand)
 
 - `references/script-writing.md`: the five questions, the five beats, the word budget, the picture per scene, the self-check and the lint messages. Read before writing the `say:` lines of a director film.
-- `references/director.md`: director film keys, picture table, card templates, 3D shot kit, the lint, an ElevenLabs-voiced director film. Read when a scene has `say:`, `card:` or `type: blender`.
-- `references/timeline.md`: the frame-by-frame HTML film: steps, engine calls, capturing real screens, what makes it look produced. Read before a timeline film.
+- `references/director.md`: director film keys, picture table, card templates, the world, 3D shots, the lint, an ElevenLabs-voiced director film. Read when a scene has `say:`, `card:` or `type: blender`.
+- `references/timeline.md`: the frame-by-frame HTML film: steps, engine calls, capturing real screens, pitfalls. Read before a timeline film.
 - `references/scene-config.md`: every scene type and option (`browser_capture` actions, auth, `duration`, `clip`, autofit). Read when writing `scenes:` or a quick-capture scene.json beyond the minimal example.
 - `references/brand-config.md`: full `brand.yaml` schema, voices (Edge TTS, ElevenLabs), music, cost gate details, and VO writing principles (short sentences, ~115 wpm). Read when filling in `brand.yaml` or writing the voiceover.
 - `references/setup.md`: install table, PEP 668 venv recipe, and Python resolution. Read when setting up or troubleshooting prerequisites.

@@ -7,8 +7,9 @@
 
 import { chromium } from 'playwright';
 import { launchOptions } from './chromium_launch.mjs';
+import { framedArgs } from './delivery.mjs';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 const W = 1920, H = 1080;
@@ -17,6 +18,7 @@ const OUT_DIR = './videos';
 const BG_PNG = './videos/frame-bg.png';
 const SOURCE = './videos/final-with-captions.mp4';
 const FINAL = './videos/final-framed.mp4';
+const CONFIG = JSON.parse(readFileSync(process.env.DEMO_CONFIG ?? 'config.json', 'utf-8'));
 
 // Terminal geometry — MUST match frame.html
 // Inset video by 32px horizontally + 22px vertically so the transparent terminal
@@ -52,8 +54,7 @@ const res = spawnSync('ffmpeg', [
   `[1:v]scale=${OVERLAY_W}:${OVERLAY_H}[scaled];` +
   `[0:v][scaled]overlay=x=${Math.round(OVERLAY_X)}:y=${Math.round(OVERLAY_Y)}:format=auto[v]`,
   '-map', '[v]', '-map', '1:a',
-  '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-pix_fmt', 'yuv420p',
-  '-c:a', 'aac', '-b:a', '96k',
+  ...framedArgs(CONFIG.output?.quality ?? 'small'),
   '-movflags', '+faststart',
   '-shortest',
   FINAL,

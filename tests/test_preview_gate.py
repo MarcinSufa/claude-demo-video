@@ -53,6 +53,12 @@ class PreviewSha(unittest.TestCase):
             self.assertNotEqual(sp.preview_sha(base), sp.preview_sha(edited))
         self.assertEqual(sp.preview_sha(base), sp.preview_sha({**base, "palette": {"bg": "#000000"}}))
 
+    def test_a_new_or_changed_world_needs_a_new_storyboard(self):
+        base = cfg_with_say("One.")
+        shas = {sp.preview_sha(c) for c in (base, {**base, "world": {"place": "a harbour"}},
+                                            {**base, "world": {"place": "a mine"}})}
+        self.assertEqual(len(shas), 3)
+
     def test_a_voice_provider_voice_or_model_change_needs_a_new_storyboard(self):
         subs, _ = ab.build_substitutions({})
 

@@ -50,8 +50,8 @@ project:
 ### `palette`
 ```yaml
 palette:
-  bg:          "#0a0705"      # terminal bg (warm dark; avoid pure black)
-  fg:          "#dcd7cf"      # text foreground (cream; avoid pure white)
+  bg:          "#0a0705"      # terminal bg
+  fg:          "#dcd7cf"      # text foreground
   fg_lo:       "#a9a49c"      # dim text (subheadings, paths)
   fg_faint:    "#7a736c"      # faintest (timestamps, labels)
   accent:      "#dbaf71"      # cursor, links, highlights
@@ -69,11 +69,33 @@ palette:
     task:        "#c3b16d"
 ```
 
-**Palette principles** (Anthropic-style):
-- Warm dark backgrounds, never pure black (`#000`)
-- Cream foregrounds, never pure white (`#fff`)
-- ONE accent color used sparingly
-- Avoid blue/purple "techie" defaults, use warm earth tones
+The values above are the format and the defaults, not a recommendation: a user's brand colours win,
+otherwise choose them for the film's subject. A director film that keeps a shipped example's palette is flagged.
+
+### `world`
+```yaml
+world:                        # needed when a film with `say:` has a `type: blender` scene; all text is free
+  place:   "..."
+  hero:    "..."
+  props:   ["...", "..."]     # [] when the place has none
+  palette: "..."
+  why:     "..."              # how it follows from the scenario
+  # reuse: "..."              # the user's reason to reuse scenery of an earlier film (a series)
+```
+How to derive it, and the reuse check: `references/director.md` (World).
+
+### `output`
+```yaml
+output:
+  quality: small              # small (default) | high
+```
+| | `small` | `high` |
+|---|---|---|
+| `final-with-captions.mp4`, `final-timeline.mp4` | CRF 26, tune stillimage, 128k audio | CRF 18, 192k audio |
+| `final-framed.mp4` | CRF 28, 96k audio | CRF 18, 192k audio |
+
+Resolution and frame rate stay the same. Steps inside `.build/` always keep full quality, so a film is made
+small once. The settings are in `delivery.py` and `delivery.mjs`.
 
 ### `logo`
 ```yaml
@@ -101,13 +123,7 @@ typography:
   mono:    "JetBrains Mono"      # terminals + spec line
 ```
 
-**Pairings that work**:
-- `Newsreader` + `Geist` + `JetBrains Mono` (editorial, scholarly, the Vellum look of the default palette)
-- `Inter` + `Inter` + `JetBrains Mono` (modern, neutral)
-- `Crimson Pro` + `IBM Plex Sans` + `IBM Plex Mono` (academic)
-- `Instrument Serif` + `Manrope` + `Fira Code` (warm, friendly)
-
-All fonts are auto-loaded from Google Fonts.
+Choose them for the film, like the palette. All fonts are auto-loaded from Google Fonts.
 
 ### `voice`
 ```yaml
@@ -204,7 +220,7 @@ those terms already baked in.
 **Top voice picks**:
 | voice_id | Tone | Best for |
 |---|---|---|
-| `en-US-AndrewNeural` | Warm, confident, authentic | Default. Anthropic-style narration. |
+| `en-US-AndrewNeural` | Warm, confident, authentic | Default |
 | `en-US-ChristopherNeural` | Reliable, authority | Enterprise / B2B |
 | `en-US-EricNeural` | Rational, calm | Technical demos |
 | `en-US-AriaNeural` | Friendly, conversational | Consumer apps |
@@ -275,6 +291,17 @@ brighter than both `white_threshold` and the file median plus `flash_margin`
 (so a light-themed app passes while a one-off white frame fails; a bright run of
 1 s or longer counts as a light screen and is ignored, `FLASH_MAX_S` in the script), and the
 captions are printed next to each scene.
+
+An intended bright transition shorter than 1 s fails too: the check cannot tell it from a capture defect.
+Look at the frame the message names, and if it is meant, do one of these, never cut the transition for the check:
+
+- set `white_threshold` just above the brightness in the message (`frame at 12.4s has YAVG 171`: use 175).
+  Both limits must be exceeded to fail, so raising one is enough, and a brighter stray white frame still fails;
+- a transition to full white leaves no room above it: `white_threshold: 255` turns the flash check off for this
+  film, so look at the cuts yourself;
+- `flash_margin` does the same job relative to the film's median brightness (the message prints that too).
+
+Only the first flash is named: build again after a change. `timeline/finish.sh` does not run this check.
 
 ### `backdrop`
 ```yaml

@@ -5,7 +5,8 @@
 ### White flash mid-video
 
 `verify-final.py` fails only on bright runs shorter than 1 s (`FLASH_MAX_S`); a bright
-stretch of 1 s or longer is a light screen, not a flash, and is ignored.
+stretch of 1 s or longer is a light screen, not a flash, and is ignored. A bright transition you
+meant is no defect: raise the limit (`references/brand-config.md`, `verify`).
 
 **Most likely:** Playwright captured a white pre-CSS frame in `endcards.mp4` or `graph.mp4`.
 
@@ -188,6 +189,10 @@ version made it) or belongs to another `.build/vo-words.json`.
 
 **Fix:** `node timeline/render.mjs film frames`, then `bash timeline/finish.sh frames`.
 
+### `finish.sh` says `scripts/` is older than `timeline/`
+
+Only the timeline kit was updated. Copy all of `assets/scripts` from the skill into the project's `scripts/` too.
+
 ### Build refuses citing "voiceover_sha" or "music_cfg_sha" mismatch
 
 **Cause:** the approval record (`.build/.spend-approved.json`) only covers the
@@ -225,13 +230,11 @@ then approve and re-run the build with the SAME env var still set.
 
 ### Final video larger than 10 MB
 
-`record-frame.mjs` already encodes at CRF 28 with 96k audio, which keeps on-screen text readable.
-For a smaller file, re-encode with a higher CRF and check that the text is still readable:
-```bash
-ffmpeg -i videos/final-framed.mp4 -c:v libx264 -crf 32 -preset slower -c:a copy videos/final-small.mp4
-```
-
-Halving the frame rate (`-r 15`) saves another 10 to 15% but makes crossfades less smooth.
+Files are small by default (framed CRF 28, full-screen and timeline CRF 26), so do not compress them again.
+Check that `brand.yaml` has no `output: { quality: high }`. If it still has to be smaller, keep the picture as it is:
+build with `quality: high` and encode that file once with a higher CRF
+(`ffmpeg -i in.mp4 -c:v libx264 -preset slow -crf 30 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart out.mp4`),
+or shorten the film.
 
 ## Still stuck?
 

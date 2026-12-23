@@ -12,6 +12,7 @@ import os
 import sys
 
 import say_plan
+import scenery
 import timing_util
 
 CONFIG = os.environ.get("DEMO_CONFIG", "config.json")
@@ -256,6 +257,8 @@ def main():
         print(f"  {fit_note}")
         lines, _ = director_lines(cfg, words, wpm, leading_offset, per_line_overhead)
         print_lint(cfg, lengths, lines, fit_source == "measured")
+    for message in scenery.film_flags(cfg, plan, os.environ.get("DEMO_ROOT", ".")):
+        print(f"  film: {message}")
     print()
     print(f"  {'scene':<22} {'type':<16} {'raw dur':>9} {'~final':>9}")
     print(f"  {'-'*22} {'-'*16} {'-'*9} {'-'*9}")

@@ -7,7 +7,7 @@
 
 ## What it makes
 
-A single `videos/final-framed.mp4` (1920×1080, ~50s) that shows **how your application works**, in the polished aesthetic of an Anthropic/Linear-style product film:
+A single `videos/final-framed.mp4` (1920×1080, ~50s) that shows **how your application works**. Its look comes from your story and your brand, not from a house style:
 
 - 🎬 **Your real app, on screen**, drive a live URL (click, type, scroll, hover) and record the interaction, or render a designed HTML mockup for a feature you haven't built yet, or capture a terminal/CLI. Mix scene types freely.
 - 🎙️ **AI voiceover** narrating the feature, Microsoft Edge TTS by default (free, no API key, many languages/voices), or optional **paid** ElevenLabs for higher fidelity (cost-gated, see below).

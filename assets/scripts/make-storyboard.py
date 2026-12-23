@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 import say_plan
+import scenery
 import timing_util
 
 CONFIG = os.environ.get("DEMO_CONFIG", "config.json")
@@ -113,6 +114,9 @@ h2 span { font-weight: normal; color: #a9a7a2; margin-left: 8px; }
 .ref { font-family: ui-monospace, monospace; color: #a9a7a2; }
 .note { font-style: italic; }
 .lines { margin: 0 0 6px; padding-left: 18px; }
+.world { margin: 0 0 16px; }
+.world dt { float: left; clear: left; width: 80px; color: #a9a7a2; }
+.world dd { margin: 0 0 4px 92px; }
 .flags { margin: 0; padding: 0; list-style: none; }
 .flags li { display: inline-block; margin: 0 6px 6px 0; padding: 2px 8px; border-radius: 10px; background: #5c2b22; color: #ffd9cf; }
 """
@@ -165,7 +169,19 @@ def _section(row, still):
             f'style="--type: {color}">{picture}<div class="meta">{"".join(parts)}</div></section>')
 
 
-def build_html(rows, stills, audio_b64, title, target_seconds, leading_offset):
+def _world(world, flags):
+    e = html.escape
+    values = [(k, ", ".join(world[k]) if k == "props" else world[k])
+              for k in (*scenery.KEYS, "reuse") if world.get(k)]
+    parts = []
+    if values:
+        parts.append('<dl class="world">' + "".join(f"<dt>{k}</dt><dd>{e(v)}</dd>" for k, v in values) + "</dl>")
+    if flags:
+        parts.append('<ul class="flags">' + "".join(f"<li>{e(f)}</li>" for f in flags) + "</ul>")
+    return "".join(f"{p}\n" for p in parts)
+
+
+def build_html(rows, stills, audio_b64, title, target_seconds, leading_offset, world=None, flags=()):
     e = html.escape
     total = rows[-1]["end"] if rows else 0.0
     target = f" (target {_seconds(float(target_seconds))})" if target_seconds else ""
@@ -184,7 +200,7 @@ def build_html(rows, stills, audio_b64, title, target_seconds, leading_offset):
         f'<p class="total">{len(rows)} scenes, {_seconds(total)}{target}</p>',
         f'<div class="bar">{bar}</div>',
         f'<audio id="vo" controls preload="auto" src="data:audio/mpeg;base64,{audio_b64}"></audio></header>',
-        f"<main>\n{sections}\n</main>",
+        f"<main>\n{_world(world or {}, flags)}{sections}\n</main>",
         f"<script>\nconst leadingOffset = {json.dumps(float(leading_offset))};{SCRIPT}</script>",
         "</body></html>",
         "",
@@ -255,14 +271,17 @@ def main(argv):
     if lines is None:
         sys.exit(f"storyboard: {WORDS} does not match this script, run make-vo.py")
     crossfade = float(cfg.get("subs", {}).get("crossfade", "0.6"))
-    info = source_info(plan, items, os.environ.get("DEMO_ROOT", "."))
+    root = os.environ.get("DEMO_ROOT", ".")
+    info = source_info(plan, items, root)
+    film_flags = scenery.film_flags(cfg, plan, root)
     rows = scene_rows(plan, items, lines, crossfade, info)
     stills = {r["id"]: _b64(os.path.join(STILLS, f"{r['id']}.jpg")) for r in rows
               if os.path.isfile(os.path.join(STILLS, f"{r['id']}.jpg"))}
     project = cfg.get("project", {})
     target = project.get("target_seconds")
     page = build_html(rows, stills, _b64(VOICE), project.get("name") or "Storyboard",
-                      float(target) if target else None, float(words.get("leading_offset", 0.2)))
+                      float(target) if target else None, float(words.get("leading_offset", 0.2)),
+                      cfg.get("world"), film_flags)
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(page)
@@ -273,6 +292,7 @@ def main(argv):
     flagged = [(r["id"], flag) for r in rows for flag in r["flags"]]
     owned = [r["end"] - r["start"] for r in rows]
     flagged += [("film", m) for scene, m in say_plan.lint(items, lines, owned, target) if scene is None]
+    flagged += [("film", m) for m in film_flags]
     for sid, flag in flagged:
         print(f"  {sid}: {flag}")
     if not flagged:
