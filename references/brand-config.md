@@ -74,10 +74,10 @@ otherwise choose them for the film's subject. A director film that keeps a shipp
 
 ### `world`
 ```yaml
-world:                        # needed when a scene is `type: blender`; all text is free
+world:                        # needed when a film with `say:` has a `type: blender` scene; all text is free
   place:   "..."
   hero:    "..."
-  props:   ["...", "..."]
+  props:   ["...", "..."]     # [] when the place has none
   palette: "..."
   why:     "..."              # how it follows from the scenario
   # reuse: "..."              # the user's reason to reuse scenery of an earlier film (a series)

@@ -120,10 +120,11 @@ arrives" is about waiting at home, so the place is a hallway at dusk, the hero i
 the light under the door is what changes.
 
 - The world is on the storyboard and part of what the user approves; changing it needs a new `--preview`.
-  A missing or incomplete one is a flag in `--plan` and `--preview` and stops the full build.
-- `scenery.py` compares the functions of `shots/` and `timeline/shots/` by shape (names, colours and
-  sizes do not matter) with the skill's old example set and with this user's earlier films
-  (`~/.demo-video/scenery.json`, local, `DEMO_SCENERY_HISTORY` moves it). A match stops the build and
+  A missing or incomplete one is a flag in `--plan` and `--preview` and stops the full build. `props: []` is fine
+  for a place without props. A film without `say:` lines has no storyboard, so there it is only a warning.
+- `scenery.py` reads the plan's 3D scripts, the project modules they import, and `timeline/shots/`. It compares the
+  code that models geometry by shape (names, colours and sizes do not matter; lights, cameras and materials do not count) with the skill's old example set and with this user's earlier films
+  (`~/.demo-video/scenery.json`, local, `DEMO_SCENERY_HISTORY` moves it, a relative path starts at the project). A match stops the build and
   `timeline/finish.sh`: model new scenery, or, when the user agreed to a series, add
   `reuse: "<their reason>"` to `world:`.
 
