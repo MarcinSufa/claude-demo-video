@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "assets" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -54,7 +55,54 @@ class Settings(unittest.TestCase):
         self.assertEqual(node("d.videoArgs('high')"), HIGH)
         self.assertEqual(node("d.framedArgs('small')"), "-c:v libx264 -preset slow -crf 28 -pix_fmt yuv420p -c:a aac -b:a 96k".split())
         self.assertEqual(node("d.framedArgs('high')"), HIGH + "-c:a aac -b:a 192k".split())
-        self.assertIn("quality", node("d.videoArgs('tiny')"))
+        for value in ("'tiny'", "['small']", "null"):
+            self.assertIn("quality must be one of", node(f"d.videoArgs({value})"), value)
+
+
+PLAYWRIGHT_STUB = """import { copyFileSync } from 'node:fs';
+import { join } from 'node:path';
+const page = { goto: async () => {}, waitForTimeout: async () => {} };
+export const chromium = { launch: async () => ({ close: async () => {}, newContext: async (o) => ({
+  addInitScript: async () => {}, newPage: async () => page,
+  close: async () => copyFileSync('in.webm', join(o.recordVideo.dir, 'a.webm')) }) }) };
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class Focus(unittest.TestCase):
+    CASES = [{}, {"speed": 1}, {"speed": 4}, {"speed": "2"}, {"speed": 0}, {"speed": -1}, {"speed": "fast"},
+             {"speed": None}, {"speed": [2]}, {"speed": True}, {"zoom": None}, {"zoom": {}}, {"zoom": {"z": 1}},
+             {"zoom": {"z": 0.5}}, {"zoom": {"z": 1.3}}, {"zoom": {"z": "1.3"}}, {"zoom": {"z": "big"}},
+             {"zoom": {"z": None}}, {"zoom": 2}, {"zoom": [2]}, {"zoom": True}]
+
+    def test_the_recorder_and_cut_clip_agree_on_what_needs_a_second_encode(self):
+        spec = importlib.util.spec_from_file_location("cut_clip_focus", SCRIPTS / "cut-clip.py")
+        cut_clip = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cut_clip)
+        self.assertEqual(node(f"{json.dumps(self.CASES)}.map(e => d.needsCut([e]))"),
+                         [cut_clip.has_work([e]) for e in self.CASES])
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_a_zoom_that_changes_nothing_still_gives_the_small_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            for name in ("record-browser", "chromium_launch", "glow_check", "delivery", "paint_guard"):
+                shutil.copy(SCRIPTS / f"{name}.mjs", d)
+            stub = d / "node_modules" / "playwright"
+            stub.mkdir(parents=True)
+            (stub / "package.json").write_text('{"name": "playwright", "type": "module", "main": "i.js"}')
+            (stub / "i.js").write_text(PLAYWRIGHT_STUB)
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=2",
+                            str(d / "in.webm")], check=True)
+            env = {k: v for k, v in os.environ.items() if not k.startswith("DEMO_")}
+            for z, crf in ((1, b"crf=26.0"), (1.3, b"crf=18.0")):
+                (d / "scene.json").write_text(json.dumps({
+                    "url": "http://localhost", "output": "out.mp4", "trim_start_ms": 0, "settle_ms": 0, "tail_ms": 0,
+                    "actions": [{"wait": 0.01, "zoom": {"z": z}}]}))
+                r = subprocess.run(["node", "record-browser.mjs", "scene.json"], cwd=d, env=env,
+                                   capture_output=True, text=True, timeout=120)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn(crf, (d / "out.mp4").read_bytes())
 
 
 class Pipeline(unittest.TestCase):
@@ -106,6 +154,20 @@ class Encode(unittest.TestCase):
         self.clip("-crf", "14")
         self.encode({"output": {"quality": "high"}})
         self.assertEqual((self.dir / "out.mp4").read_bytes(), (self.dir / "in.mp4").read_bytes())
+
+    def test_a_failure_while_the_film_is_written_keeps_the_last_film(self):
+        self.clip("-crf", "14")
+        out = self.dir / "out.mp4"
+        out.write_bytes(b"the last film")
+
+        def disk_full(args, **_):
+            Path(args[-1]).write_bytes(b"half a film")
+            return subprocess.CompletedProcess(args, 1)
+
+        with mock.patch.object(delivery.subprocess, "run", disk_full), self.assertRaises(SystemExit):
+            delivery.encode(str(self.dir / "in.mp4"), str(out), "small")
+        self.assertEqual(out.read_bytes(), b"the last film")
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["in.mp4", "out.mp4"])
 
     def test_a_missing_film_fails(self):
         self.assertNotEqual(self.encode({}).returncode, 0)

@@ -52,6 +52,18 @@ def print_size(path):
 def encode(src, dst, q):
     if not os.path.isfile(src):
         sys.exit(f"delivery: missing {src}")
+    # Beside dst, so the replace stays on one disk; the suffix tells ffmpeg the format.
+    tmp = f"{dst}.{os.getpid()}.tmp{os.path.splitext(dst)[1]}"
+    try:
+        _write(src, tmp, q)
+        os.replace(tmp, dst)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    print_size(dst)
+
+
+def _write(src, dst, q):
     if q == "small":
         r = subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", src,
                             *video_args(q), *audio_args(q), "-movflags", "+faststart", dst],
@@ -60,7 +72,6 @@ def encode(src, dst, q):
             sys.exit(f"delivery: ffmpeg failed on {src}")
     if q == "high" or os.path.getsize(dst) >= os.path.getsize(src):
         shutil.copyfile(src, dst)
-    print_size(dst)
 
 
 def main(argv):
