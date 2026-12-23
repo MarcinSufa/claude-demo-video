@@ -245,7 +245,7 @@ def deep_get(d, path, default=None):
 
 def build_substitutions(brand):
     """Flatten brand.yaml into a {placeholder: value} dict for template rendering."""
-    pal = brand.get("palette", {})
+    pal = brand["palette"] = brand.get("palette") or {}
     proj = brand.get("project", {})
     logo = brand.get("logo", {})
     typo = brand.get("typography", {})
