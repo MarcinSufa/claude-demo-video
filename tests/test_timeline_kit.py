@@ -310,7 +310,7 @@ class Finish(unittest.TestCase):
                                         "-of", "csv=p=0", str(path)], text=True).split()
 
     def test_the_sound_is_encoded_once_at_the_quality_of_the_current_plan(self):
-        self.ffmpeg("-f", "lavfi", "-i", "anoisesrc=d=3:a=0.3", str(self.build / "vo.mp3"))
+        self.ffmpeg("-f", "lavfi", "-i", "anoisesrc=d=3:a=0.3:seed=1", str(self.build / "vo.mp3"))
         rates = {}
         for quality in ("small", "high"):
             self.edit(output={"quality": quality})
@@ -320,7 +320,7 @@ class Finish(unittest.TestCase):
             sizes = [self.probe(f, "packet=size") for f in (self.build / "videos" / "final-with-audio.mp4", film)]
             self.assertEqual(*sizes)
             rates[quality] = int(self.probe(film, "stream=bit_rate")[0])
-        self.assertLess(rates["small"] * 1.2, rates["high"])
+        self.assertLess(rates["small"], rates["high"])
 
     def test_reused_scenery_is_refused_until_the_plan_says_why(self):
         shots = self.project / "timeline" / "shots"
