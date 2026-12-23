@@ -99,6 +99,41 @@ class ExampleRenders(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(len({(self.project / "out" / f"s0{i}.png").read_bytes() for i in range(3)}), 3)
 
+    def empty_stage(self, ambient, shot):
+        """The first frame of a film with nothing on it, as rgb24 bytes: before any word, so no caption either."""
+        timeline = self.project / "timeline"
+        (timeline / "film.js").write_text(
+            "import { scene, shot3d, ready } from './engine.js';\n"
+            f"scene(1, (el) => {{ {'shot3d(el, `shots/a`, 1, 0);' if shot else ''} }});\n"
+            "scene(2, () => {}); scene(3, () => {});\nawait ready();\n", encoding="utf-8")
+        (timeline / "shots" / "a").mkdir(parents=True, exist_ok=True)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=black@0:s=16x9,format=rgba",
+                        "-frames:v", "1", str(timeline / "shots" / "a" / "f0001.png")], check=True)
+        page = read(KIT / "index.html")
+        self.assertIn("<body>", page)
+        (timeline / "index.html").write_text(
+            page.replace("<body>", '<body class="ambient">') if ambient else page, encoding="utf-8")
+        r = self.render("still", "0", "out")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return subprocess.run(["ffmpeg", "-v", "error", "-i", str(self.project / "out" / "s00.png"), "-f", "rawvideo",
+                               "-pix_fmt", "rgb24", "-"], check=True, capture_output=True).stdout
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_the_stage_is_only_the_background_colour_unless_the_film_asks(self):
+        colour = bytes.fromhex(re.search(r"--bg:#([0-9a-f]{6})", read(KIT / "index.html")).group(1))
+        blank = colour * (1920 * 1080)
+        for shot in (False, True):
+            with self.subTest(shot3d=shot):
+                self.assertTrue(self.empty_stage(ambient=False, shot=shot) == blank, "the engine painted something")
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_ambient_brings_the_glows_grid_and_vignette_back(self):
+        plain, with_shot = (self.empty_stage(ambient=True, shot=shot) for shot in (False, True))
+        colour = bytes.fromhex(re.search(r"--bg:#([0-9a-f]{6})", read(KIT / "index.html")).group(1))
+        self.assertGreater(len({plain[i:i + 3] for i in range(0, len(plain), 3)}), 100)
+        self.assertLess(sum(plain[-3:]), sum(colour))
+        self.assertFalse(plain == with_shot, "no glow behind the 3D shot")
+
     def test_film_writes_every_frame(self):
         r = self.render("film", "frames", "4")
         self.assertEqual(r.returncode, 0, r.stderr)

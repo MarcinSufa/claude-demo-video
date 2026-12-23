@@ -11,6 +11,8 @@ export const OUT = 'cubic-bezier(.16,1,.3,1)', IO = 'cubic-bezier(.65,0,.25,1)',
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const ease = (u) => 1 - Math.pow(1 - clamp(u), 3);
 const film = document.getElementById('film');
+// <body class="ambient"> in index.html: drifting glows, dot grid, vignette, a glow behind 3D shots
+const ambient = document.body.classList.contains('ambient');
 const scenes = [];
 let cur;
 const XF = 0.4;
@@ -120,7 +122,7 @@ export function scramble(el, from, to, t0, dur, { hex = false } = {}) {
 }
 // transparent 3D frames (render-blender.py output) played from time a: dir/f0001.png ... n frames
 export function shot3d(el, dir, n, a, { x = 0, y = 0 } = {}) {
-  h(el, 'div', 'abs', { left: 260, top: 180, width: 1400, height: 900, background: 'radial-gradient(ellipse,var(--glow1),transparent 62%)' });
+  if (ambient) h(el, 'div', 'abs', { left: 260, top: 180, width: 1400, height: 900, background: 'radial-gradient(ellipse,var(--glow1),transparent 62%)' });
   const im = h(el, 'img', 'abs', { left: x, top: y, width: 1920 }); let last = 0;
   tick((t) => { const f = clamp(Math.round((t - a) * FPS) + 1, 1, n); if (f === last) return; last = f; im.src = `${dir}/f${String(f).padStart(4, '0')}.png`; return im.decode().catch((e) => { if (!window.LENIENT) throw e; }); });
 }
@@ -140,11 +142,11 @@ function captions(t) {
 }
 // ---- background
 const bg = document.getElementById('bg');
-const blobs = [['var(--glow1)', 0, 300, 100], ['var(--glow2)', 2, 1250, 700], ['var(--glow3)', 4, 1500, -200]].map(([c, ph, x, y]) => [h(bg, 'div', 'blob', { background: `radial-gradient(circle,${c},transparent 65%)` }), ph, x, y]);
-const grid = h(bg, 'div', 'grid');
+const blobs = !ambient ? [] : [['var(--glow1)', 0, 300, 100], ['var(--glow2)', 2, 1250, 700], ['var(--glow3)', 4, 1500, -200]].map(([c, ph, x, y]) => [h(bg, 'div', 'blob', { background: `radial-gradient(circle,${c},transparent 65%)` }), ph, x, y]);
+const grid = ambient && h(bg, 'div', 'grid');
 export async function seek(t) {
   blobs.forEach(([e, ph, x, y]) => { e.style.transform = `translate(${x - 750 + 160 * Math.sin(t * 0.16 + ph)}px,${y - 750 + 110 * Math.cos(t * 0.13 + ph)}px)`; });
-  grid.style.transform = `translate(${-((t * 7) % 40)}px,${-((t * 4) % 40)}px)`;
+  if (grid) grid.style.transform = `translate(${-((t * 7) % 40)}px,${-((t * 4) % 40)}px)`;
   const wait = [];
   for (const s of scenes) { const on = t >= s.a - 0.01 && t <= s.b + 0.01; s.el.style.display = on ? '' : 'none'; if (!on) continue; s.anims.forEach((a) => { a.currentTime = Math.min(t, TOTAL - 1e-4) * 1000; }); s.ticks.forEach((f) => { const p = f(t); if (p) wait.push(p); }); }
   captions(t); await Promise.all(wait);

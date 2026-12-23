@@ -15,7 +15,7 @@ body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:var(-
 #bg{position:absolute;inset:0;overflow:hidden}
 #bg .blob{position:absolute;width:1500px;height:1500px;border-radius:50%;filter:blur(40px)}
 #bg .grid{position:absolute;inset:-80px;background-image:radial-gradient(color-mix(in srgb,var(--fg) 13%,transparent) 1.3px,transparent 1.6px);background-size:40px 40px;mask-image:radial-gradient(ellipse at 50% 45%,#000 10%,transparent 75%)}
-#vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.6));pointer-events:none}
+.ambient #vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.6));pointer-events:none}
 .scene{position:absolute;inset:0}
 svg.lines{position:absolute;inset:0;width:1920px;height:1080px;overflow:visible}
 .serif{font-family:var(--display);font-weight:400;color:var(--fgh);letter-spacing:-.015em}

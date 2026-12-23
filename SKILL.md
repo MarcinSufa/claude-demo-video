@@ -115,7 +115,7 @@ Use it for a narrated film where each scene carries its own line, above all one 
 7. `bash scripts/build.sh`. Exit 3 means no storyboard was made for this exact script: go
    back to step 6. A line that plays outside its scene fails the build and names the scene.
 
-## Timeline film (the produced look)
+## Timeline film (motion tied to words)
 
 When the film needs motion tied to words inside a scene, or the user says a director film looks too
 plain: draw it as one HTML timeline rendered frame by frame, with motion tied to spoken words,

@@ -14,7 +14,7 @@ a missing answer gets the default in brackets, and the plan says which default w
 2. What should they do after watching? [visit the URL in `project.url`]
 3. How long (30, 60, 90 s)? [60 s]
 4. The one thing the viewer must remember. [the main thing the app does, in one sentence]
-5. What real material exists (app recordings, a live URL, screenshots, numbers with a source)? [none: cards and mockups only]
+5. What real material exists (app recordings, a live URL, screenshots, numbers with a source)? [none: cards, mockups or 3D, no recordings]
 
 Do not ask about the voice or 3D. Decide them and state them in the plan, so the user
 can override in one line:
@@ -54,16 +54,17 @@ for at most 12 s; split a longer one.
 
 ## 4. Pick a picture per scene
 
-Take the first that fits:
+Real UI for what the app does. For every other line the story decides: there is no order of preference
+between the rest, and one film can mix them or be told in one of them throughout.
 
-1. A real app recording (`screen_recording` of the user's clip, or `browser_capture` of
-   a live URL) when the line names something the app does.
-2. A card template when the line is a claim, a number or a call to action: `title` (the
-   hook or a breath), `problem` (what goes wrong today), `metric` (a before and after
-   number), `evidence` (a real screenshot, zoomed), `cta` (the close). Fields:
-   `references/director.md` (Card templates).
-3. A `source:` HTML mockup when the screen is private, slow or not built yet.
-4. A 3D shot (`type: blender`) when no screen can show the line, or the story is told in 3D.
+- A real app recording (`screen_recording` of the user's clip, or `browser_capture` of
+  a live URL): whenever the line names something the app does and it can be recorded.
+- A card template when the line is a claim, a number or a call to action: `title` (the
+  hook or a breath), `problem` (what goes wrong today), `metric` (a before and after
+  number), `evidence` (a real screenshot, zoomed), `cta` (the close). Fields:
+  `references/director.md` (Card templates).
+- A `source:` HTML mockup when the screen is private, slow or not built yet.
+- A 3D shot (`type: blender`) for a place, an object, a process or an idea, or for the whole story.
 
 ## 5. Write the note
 
