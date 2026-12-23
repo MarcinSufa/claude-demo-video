@@ -225,13 +225,9 @@ then approve and re-run the build with the SAME env var still set.
 
 ### Final video larger than 10 MB
 
-`record-frame.mjs` already encodes at CRF 28 with 96k audio, which keeps on-screen text readable.
-For a smaller file, re-encode with a higher CRF and check that the text is still readable:
-```bash
-ffmpeg -i videos/final-framed.mp4 -c:v libx264 -crf 32 -preset slower -c:a copy videos/final-small.mp4
-```
-
-Halving the frame rate (`-r 15`) saves another 10 to 15% but makes crossfades less smooth.
+Files are small by default (framed CRF 28, full-screen and timeline CRF 26), so do not compress them again.
+Check that `brand.yaml` has no `output: { quality: high }`. What is left is the picture itself: grain,
+noise and constant motion cost the most, so change those or shorten the film.
 
 ## Still stuck?
 

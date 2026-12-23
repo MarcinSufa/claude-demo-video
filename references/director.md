@@ -3,8 +3,8 @@
 A director film is a film where at least one `scenes.sequence` item has `say:`.
 `apply-brand.py` marks it (`"director": true` in `.build/config.json`) and every rule
 below keys on that marker. A film without `say:` builds exactly as before. The steps
-are in `SKILL.md` ("Director film"); this file is the reference behind them. Start
-from `assets/director.example.yaml`.
+are in `SKILL.md` ("Director film"); this file is the reference behind them.
+`assets/director.example.yaml` shows the format.
 
 ## Which picture when
 
@@ -13,7 +13,7 @@ from `assets/director.example.yaml`.
 | Proof that it works | the real app | `browser_capture`, or `screen_recording` of your own clip |
 | Evidence (a report, a log, a chart) | the real screenshot, zoomed | `card: evidence` |
 | A tool that is private, slow or not built yet | an HTML card | `card: title` / `problem` / `metric` / `cta`, or a `source:` mockup |
-| The problem in the real world, and the payoff | 3D | `type: blender`, at most 2 shots and about 10 s in total |
+| What no screen shows (a place, a process, an idea), up to the whole film | 3D | `type: blender`; state the render time in the plan |
 
 ## Narration
 
@@ -105,14 +105,36 @@ image stops the compile with `brand.yaml: scene N: ...`, also in
 `--preview`: add an `evidence` card once its image exists. Do not name a mockup of
 your own `card-<N>.html`: `mockups/` is copied after the cards and would replace one.
 
+## World
+
+Nothing in this skill is ready scenery. A film with a `blender` scene says in `brand.yaml` what it stands on,
+after the story is written, in free text:
+
+```yaml
+world: { place: "...", hero: "...", props: ["...", "..."], palette: "...", why: "how it follows from the story" }
+```
+
+Ask of the story: whose place is it, which object carries it, what changes on screen, and does 3D
+add anything at all (if not, no 3D and no `world:`)? Example: "every customer knows when the parcel
+arrives" is about waiting at home, so the place is a hallway at dusk, the hero is the doorbell, and
+the light under the door is what changes.
+
+- The world is on the storyboard and part of what the user approves; changing it needs a new `--preview`.
+  A missing or incomplete one is a flag in `--plan` and `--preview` and stops the full build.
+- `scenery.py` compares the functions of `shots/` and `timeline/shots/` by shape (names, colours and
+  sizes do not matter) with the skill's old example set and with this user's earlier films
+  (`~/.demo-video/scenery.json`, local, `DEMO_SCENERY_HISTORY` moves it). A match stops the build and
+  `timeline/finish.sh`: model new scenery, or, when the user agreed to a series, add
+  `reuse: "<their reason>"` to `world:`.
+
 ## `blender` scenes
 
 ```yaml
-- { type: blender, script: shots/problem.py, samples: 48, note: "...", say: "..." }
+- { type: blender, script: shots/opening.py, samples: 48, note: "...", say: "..." }
 ```
 
 `script` is relative to the project folder. `samples` (default 48) and `pct`
-(resolution percent, default 100) are optional. No mascot is drawn on a `blender` scene.
+(resolution percent, default 100) are optional and have no upper limit. No mascot is drawn on a `blender` scene.
 Blender is needed only when the plan has a `blender` scene: `render-blender.py` looks
 for `$BLENDER`, then `blender` on PATH, then the default Windows and macOS install
 folders. Missing Blender stops the full build with the install line; in `--preview`
@@ -131,37 +153,17 @@ blender -b --factory-startup --python-exit-code 1 --python-expr "<kit dir and sh
 - Blender must exit 0 and every frame must exist and be non-empty, else the scene fails with Blender's last 20 output lines.
 - The preview still is one frame from the middle, at 25 % size.
 
-### Writing a new shot on the kit
+### Writing a shot
 
-The scaffold copies the kit to `demo-video/blender/`: `dvkit.py` (generic) and
-`examples/` (`problem.py`, `verified.py` and their props in `delivery_props.py`).
-Copy an example and its props into `shots/` and change it, or start from this skeleton:
+Any script that keeps the contract is a shot: plain `bpy`, geometry nodes, simulations, any engine.
+Frames made by another tool go in as a clip (`screen_recording`). The kit in `demo-video/blender/`
+is optional: `dvkit.py` has helpers, `examples/` show the contract and timing on plain primitives, not scenery or a look.
 
-```python
-import dvkit as k
-
-args = k.parse_args()
-end = args.frames or 120
-k.reset(30, end)
-
-def at(frame):                       # motion written on a 120-frame timeline, scaled to the fit
-    return max(1, min(end, round(frame * end / 120)))
-
-k.world('#0f1115')
-k.light('SUN', (0, 0, 10), (40, 0, 30), 3.0, '#ffffff', 0.1)
-cube = k.box((2, 2, 2), (0, 0, 1), k.mat('accent', '#2dd4bf'))
-k.key(cube, 1, s=0); k.key(cube, at(30), s=1)
-note = k.label("One load", (0, 0, 4), size=0.8)
-k.orbit_camera((0, 0, 1), (0, -14, 8), 36, -10, 10, end)
-k.render(args, end)
-```
-
-- Key every motion at a fraction of `end`, never at a fixed frame: the length follows the voice.
+- Key every motion at a fraction of the length: it follows the voice.
 - Kit helpers: `parse_args`, `reset`, `rgb`, `mat`, `box`, `cyl`, `cone`, `empty`,
-  `beam`, `label` (text that faces the camera, so the shot reads without sound),
+  `beam`, `label` (text that faces the camera),
   `key`, `route` (drive an object along keys and turn its wheels), `world`, `light`,
   `orbit_camera`, `render`.
-- Subject props (vehicles, buildings, people) live beside the shot, never in `dvkit.py`.
 - Try a shot alone from `demo-video/`, then look at the frames in `out/`:
   `blender -b --factory-startup --python-exit-code 1 --python-expr "import sys; sys.path[:0] = ['blender', 'shots']" -P shots/x.py -- out --frames 60 --pct 25 --samples 8`
 
@@ -212,7 +214,7 @@ How to write lines that pass: `references/script-writing.md`.
 ## Gate and build checks
 
 - `--preview` ends by writing `.build/preview.json`: the sha256 of the compiled
-  `scenes`, `voiceover` and `voice` (card text included, pictures not).
+  `scenes`, `voiceover`, `voice` and `world` (card text included, pictures not).
 - A full build of a director film exits 3 with `No storyboard for this script. ...`
   when that file is missing or its sha differs. Run `--preview` again and show the storyboard.
 - The user's OK is given in the conversation. Build only after it.

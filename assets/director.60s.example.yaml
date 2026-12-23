@@ -19,7 +19,7 @@ project:
   url: "example.com"
   target_seconds: 60
 
-palette:
+palette:                           # format only: choose yours for the film's subject
   bg: "#0b0f14"
   fg: "#e6e9ee"
   fg_lo: "#a3abb6"

@@ -69,11 +69,33 @@ palette:
     task:        "#c3b16d"
 ```
 
-**Palette principles** (Anthropic-style):
-- Warm dark backgrounds, never pure black (`#000`)
-- Cream foregrounds, never pure white (`#fff`)
-- ONE accent color used sparingly
-- Avoid blue/purple "techie" defaults, use warm earth tones
+The values above are the format and the defaults, not a recommendation: a user's brand colours win,
+otherwise choose them for the film's subject. A director film that keeps a shipped example's palette is flagged.
+
+### `world`
+```yaml
+world:                        # needed when a scene is `type: blender`; all text is free
+  place:   "..."
+  hero:    "..."
+  props:   ["...", "..."]
+  palette: "..."
+  why:     "..."              # how it follows from the scenario
+  # reuse: "..."              # the user's reason to reuse scenery of an earlier film (a series)
+```
+How to derive it, and the reuse check: `references/director.md` (World).
+
+### `output`
+```yaml
+output:
+  quality: small              # small (default) | high
+```
+| | `small` | `high` |
+|---|---|---|
+| `final-with-captions.mp4`, `final-timeline.mp4` | CRF 26, tune stillimage, 128k audio | CRF 18, 192k audio |
+| `final-framed.mp4` | CRF 28, 96k audio | CRF 18, 192k audio |
+
+Resolution and frame rate stay the same. Steps inside `.build/` always keep full quality, so a film is made
+small once. The settings are in `delivery.py` and `delivery.mjs`.
 
 ### `logo`
 ```yaml
@@ -101,13 +123,7 @@ typography:
   mono:    "JetBrains Mono"      # terminals + spec line
 ```
 
-**Pairings that work**:
-- `Newsreader` + `Geist` + `JetBrains Mono` (editorial, scholarly, the Vellum look of the default palette)
-- `Inter` + `Inter` + `JetBrains Mono` (modern, neutral)
-- `Crimson Pro` + `IBM Plex Sans` + `IBM Plex Mono` (academic)
-- `Instrument Serif` + `Manrope` + `Fira Code` (warm, friendly)
-
-All fonts are auto-loaded from Google Fonts.
+Choose them for the film, like the palette. All fonts are auto-loaded from Google Fonts.
 
 ### `voice`
 ```yaml

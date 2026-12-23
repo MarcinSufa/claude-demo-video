@@ -3,7 +3,7 @@
 Read this before writing the `say:` and `note:` lines of a director film. It turns
 "make me a 60 s film" into a story of five beats, one line per scene, checked by
 `bash scripts/build.sh --plan` before any voice is made. A worked 60 s example is
-`assets/director.60s.example.yaml`; copy it and replace the lines.
+`assets/director.60s.example.yaml`: it shows the format and the pacing, not a look to reuse.
 
 ## 1. Ask five questions, once
 
@@ -21,8 +21,7 @@ can override in one line:
 
 - Voice: free Edge TTS (`en-US-AndrewNeural`), unless the user asked for ElevenLabs or
   a voice id is already in `brand.yaml`.
-- 3D: none, unless the user asked for it or a line describes something with no screen
-  (a place, a physical process, an abstract flow) and the user agrees.
+- 3D: where the story gains from it, from no shot to the whole film. Give its render time as a cost.
 
 ## 2. Fit the story to the length
 
@@ -64,8 +63,7 @@ Take the first that fits:
    number), `evidence` (a real screenshot, zoomed), `cta` (the close). Fields:
    `references/director.md` (Card templates).
 3. A `source:` HTML mockup when the screen is private, slow or not built yet.
-4. A 3D shot (`type: blender`) only when the line describes something with no screen and
-   the user agreed to 3D. At most two shots, about 10 s in total.
+4. A 3D shot (`type: blender`) when no screen can show the line, or the story is told in 3D.
 
 ## 5. Write the note
 
@@ -83,7 +81,7 @@ anyway: it is what the storyboard placeholder shows.
 
 Then write `brand.yaml` (scenes with `say:` and `note:`, card fields if the picture is a
 card) and the plan for the user: the five answers or their defaults, the voice, 3D or
-not, and the word count against the budget.
+not, the `world:` if 3D (`references/director.md`, World), and the word count against the budget.
 
 ## 7. Lint: `bash scripts/build.sh --plan`
 

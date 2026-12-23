@@ -9,7 +9,7 @@ project:
   version_tag: "v0.1.mp4"          # shown in terminal title bar
 
 # ─── PALETTE ─────────────────────────────────────────────────────────────
-# Pro tip: warm dark + 1 accent. Avoid pure black/white.
+# Placeholder values: use the brand's colours, or choose them for the film's subject.
 palette:
   bg: "#0a0705"                    # deep terminal bg
   fg: "#dcd7cf"                    # text foreground (bone/cream)
@@ -29,6 +29,10 @@ palette:
     correction:  "#d3896c"         # orange
     episodic:    "#a18cc8"         # purple
     task:        "#c3b16d"         # yellow-green
+
+# ─── WORLD, OUTPUT (optional) ────────────────────────────────────────────
+# world: { place: "", hero: "", props: [], palette: "", why: "" }   # needed with a blender scene
+# output: { quality: high }        # default small: compressed files; high: CRF 18, 192k audio
 
 # ─── LOGO ────────────────────────────────────────────────────────────────
 # Embed your logo as inline SVG. Use 600x400 viewBox for orbital-style logos.

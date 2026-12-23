@@ -10,16 +10,15 @@ picture is made differently. It costs more work per scene than `scenes.sequence`
 - 3D shots with live labels on top of them;
 - no dropped frames: a slow machine renders longer, the film is the same.
 
-Use it when the film must look produced: a pitch, a launch, a sales call. For "show me the
-feature" the director film is enough.
+For "show me the feature" the director film is enough.
 
 ## Steps
 
 1. Write and agree the story as a director film (`SKILL.md`, steps 1 to 4). Its preview leaves
    `.build/vo.mp3`, `.build/vo-words.json` and `.build/config.json`. Scenes that will be drawn
    on the timeline can stay `card: title` in `brand.yaml`: only their `say:` is used.
-2. `cp -r "${CLAUDE_SKILL_DIR}/assets/timeline" demo-video/`, set the colours and fonts at the top of
-   `timeline/index.html`, and collect the real screens (below) in `timeline/shots-app/`.
+2. `cp -r "${CLAUDE_SKILL_DIR}/assets/timeline" demo-video/`, replace the colours, fonts and background in
+   `timeline/index.html` (placeholders) with this film's own, and collect the real screens (below) in `timeline/shots-app/`.
 3. Write `timeline/film.js`: `scene(n, build)` for each narration line n, `await ready()` last.
    Check layouts with stills, a few seconds per picture:
    `node timeline/render.mjs still 1.5,4,7.2 out`
@@ -27,7 +26,8 @@ feature" the director film is enough.
 5. `bash timeline/finish.sh frames` encodes, fits the music, mixes and writes
    `videos/final-timeline.mp4`. It refuses frames rendered to another voice (`voice.sha256` in the
    frames folder). With `music.mode: elevenlabs` it first prints an approval code; after the user's
-   yes run `DEMO_APPROVE_SPEND=<code> bash timeline/finish.sh frames`. Captions are already in the picture: do not burn them again.
+   yes run `DEMO_APPROVE_SPEND=<code> bash timeline/finish.sh frames`. It stops on reused scenery
+   (`references/director.md`, World); the file is small unless `output: { quality: high }`. Captions are already in the picture: do not burn them again.
 6. Watch it all: a sheet with one frame per second, plus every cut at 5 frames per second.
 
 A changed narration line changes the times: run the preview again, then step 4. Everything keyed
@@ -65,14 +65,6 @@ when their timing differs. Two `K` calls on the same property of one element fig
   instead of measuring them on the picture.
 - Capture each state (before the click, after the click) and list both in `imgs` with the time of the change.
 - Read every sentence visible on a screen: the film repeats the claims the app makes.
-
-## What makes it look produced
-
-- The background is never a flat colour: slow colour glows, a dot grid, a vignette (all in `index.html`).
-- Alternate the scene types: 3D, screen, diagram, big number. Two similar layouts in a row read as slides.
-- Something moves in every second, and it moves because of a word. Idle time gets a slow camera drift.
-- One accent colour for what matters now, green only for success, red only for refusal.
-- Show a mechanism as a path: the thing leaves A, changes on the way, arrives at B.
 - Claims need a source: check each spoken sentence against the code or a measurement before the voice is made.
 
 ## Pitfalls
