@@ -16,6 +16,7 @@ import shutil
 import sys
 
 import cards
+import delivery
 import say_plan
 import scenery
 
@@ -200,6 +201,11 @@ def runtime_config(brand, subs, mem):
     if brand.get("world") is not None:
         try:
             cfg["world"] = scenery.parse_world(brand["world"])
+        except ValueError as e:
+            sys.exit(f"brand.yaml: {e}")
+    if brand.get("output") is not None:
+        try:
+            cfg["output"] = delivery.parse_output(brand["output"])
         except ValueError as e:
             sys.exit(f"brand.yaml: {e}")
     scenes = cfg["scenes"] = compile_cards(cfg["scenes"])

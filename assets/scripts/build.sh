@@ -135,7 +135,7 @@ fi
 # ─── 1. Compile brand → .build/ + copy runtime scripts ──────────────────
 step 10 "Compiling brand.yaml"
 "$PY" "$SKILL_SCRIPTS/apply-brand.py" --brand brand.yaml --templates templates --out "$BUILD"
-cp "$SKILL_SCRIPTS"/{make-vo.py,make-captions.py,make-music.sh,plan-scenes.py,build-scenes.sh,assemble.sh,mix-final.sh,burn-captions.sh,record-frame.mjs,record-graph.mjs,record-endcards.mjs,record-browser.mjs,cut-clip.py,make-before-after.py,make-auth.mjs,timing_util.py,say_plan.py,fit-scenes.py,check-timing.py,dry-run-plan.py,normalize-clip.py,scene_cache.py,prereqs.py,autofit.py,mascot_data.py,render-mascot.py,resolve-mascot-timeline.py,overlay-mascot.py,mascot_brand.py,shade_sprite.py,import-spritesheet.py,gen-pixellab.py,diorama_layout.py,make-diorama.py,diorama_plan.py,fetch-music.py,glow_check.mjs,paint_guard.mjs,chromium_launch.mjs,verify-final.py,make-storyboard.py,shot-still.mjs,render-blender.py,elevenlabs_api.py,vo_audio.py,spend-gate.py,music_plan.py,make-music-elevenlabs.py,scenery.py,scenery_known.json} "$BUILD/"
+cp "$SKILL_SCRIPTS"/{make-vo.py,make-captions.py,make-music.sh,plan-scenes.py,build-scenes.sh,assemble.sh,mix-final.sh,burn-captions.sh,record-frame.mjs,record-graph.mjs,record-endcards.mjs,record-browser.mjs,cut-clip.py,make-before-after.py,make-auth.mjs,timing_util.py,say_plan.py,fit-scenes.py,check-timing.py,dry-run-plan.py,normalize-clip.py,scene_cache.py,prereqs.py,autofit.py,mascot_data.py,render-mascot.py,resolve-mascot-timeline.py,overlay-mascot.py,mascot_brand.py,shade_sprite.py,import-spritesheet.py,gen-pixellab.py,diorama_layout.py,make-diorama.py,diorama_plan.py,fetch-music.py,glow_check.mjs,paint_guard.mjs,chromium_launch.mjs,verify-final.py,make-storyboard.py,shot-still.mjs,render-blender.py,elevenlabs_api.py,vo_audio.py,spend-gate.py,music_plan.py,make-music-elevenlabs.py,scenery.py,scenery_known.json,delivery.py,delivery.mjs} "$BUILD/"
 mkdir -p "$BUILD/videos"
 
 cd "$BUILD"
@@ -383,7 +383,8 @@ step 100 "Done"
 # ─── Copy out ───────────────────────────────────────────────────────────
 cd "$ROOT"; mkdir -p videos
 cp "$BUILD/videos/final-framed.mp4" videos/
-cp "$BUILD/videos/final-with-captions.mp4" videos/ 2>/dev/null || true
+DEMO_CONFIG="$BUILD/config.json" "$PY" "$BUILD/delivery.py" encode "$BUILD/videos/final-with-captions.mp4" videos/final-with-captions.mp4
+"$PY" "$BUILD/delivery.py" size videos/final-framed.mp4
 cp "$BUILD/captions.srt" videos/ 2>/dev/null || true
 (cd "$BUILD" && "$PY" scenery.py record)
 

@@ -39,9 +39,10 @@ DEMO_FILM_SECONDS=$(awk "BEGIN{print $FRAME_COUNT/30}"); export DEMO_FILM_SECOND
 "$PY" scenery.py check-reuse
 "$PY" spend-gate.py check
 ffmpeg -y -hide_banner -loglevel error -framerate 30 -start_number 0 -i "$FRAMES/%05d.jpg" \
-  -c:v libx264 -preset slow -crf 26 -tune stillimage -pix_fmt yuv420p -movflags +faststart videos/final-rough.mp4
+  $("$PY" delivery.py args video) -movflags +faststart videos/final-rough.mp4
 bash make-music.sh
 DEMO_TIMELINE=1 bash mix-final.sh
-ffmpeg -y -hide_banner -loglevel error -i videos/final-with-audio.mp4 -c:v copy -c:a aac -b:a 128k -movflags +faststart "$OUT"
+ffmpeg -y -hide_banner -loglevel error -i videos/final-with-audio.mp4 -c:v copy $("$PY" delivery.py args audio) -movflags +faststart "$OUT"
 "$PY" scenery.py record
+"$PY" delivery.py size "$OUT"
 echo "Done -> $OUT"

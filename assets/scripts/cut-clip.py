@@ -156,11 +156,11 @@ def main():
     segments = build_timeline(events, duration)
     fc, outlab = build_filter(segments, w, h, args.fps)
 
+    encode = meta.get("encode") or ["-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p"]
     tmp = args.clip + ".cut.mp4"
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", args.clip,
            "-filter_complex", fc, "-map", outlab, "-r", str(args.fps),
-           "-c:v", "libx264", "-preset", "slow", "-crf", "18",
-           "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", tmp]
+           *encode, "-movflags", "+faststart", "-an", tmp]
     r = subprocess.run(cmd)
     if r.returncode != 0 or not os.path.exists(tmp):
         sys.exit(f"cut-clip: ffmpeg failed focusing {args.clip}")
