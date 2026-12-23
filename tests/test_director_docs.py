@@ -120,6 +120,13 @@ class DirectorDocs(unittest.TestCase):
                 self.assertNotRegex(f.read(), r"delivery_props|problem\.py|verified\.py|(?i:at most (2|two) shots)"
                                               r"|(?i:copy (an example|it and replace|`?blender/examples))")
 
+    def test_the_docs_do_not_rank_pictures_or_promise_one_look(self):
+        docs = [SKILL, os.path.join(ROOT, "README.md")] + sorted(glob.glob(os.path.join(ROOT, "references", "*.md")))
+        for path in docs:
+            with self.subTest(path=os.path.basename(path)), open(path, encoding="utf-8") as f:
+                self.assertNotRegex(f.read(), r"(?i:first that fits:|in the polished aesthetic|produced look"
+                                              r"|avoid pure (black|white)|grain,\s+noise and constant motion)")
+
     def test_the_example_world_is_complete(self):
         with open(EXAMPLE, encoding="utf-8") as f:
             brand = yaml.safe_load(f)

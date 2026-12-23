@@ -19,6 +19,7 @@ For "show me the feature" the director film is enough.
    on the timeline can stay `card: title` in `brand.yaml`: only their `say:` is used.
 2. `cp -r "${CLAUDE_SKILL_DIR}/assets/timeline" demo-video/`, replace the colours, fonts and background in
    `timeline/index.html` (placeholders) with this film's own, and collect the real screens (below) in `timeline/shots-app/`.
+   The stage is empty: only `--bg` is painted (Background, below).
 3. Write `timeline/film.js`: `scene(n, build)` for each narration line n, `await ready()` last.
    Check layouts with stills, a few seconds per picture:
    `node timeline/render.mjs still 1.5,4,7.2 out`
@@ -56,6 +57,16 @@ Times are absolute film seconds; positions are px on a 1920x1080 stage. Captions
 
 `translate`, `scale`, `rotate` and `opacity` are separate properties: give each its own `K` call
 when their timing differs. Two `K` calls on the same property of one element fight, and the later one wins.
+
+## Background
+
+The engine paints nothing behind the scenes. Draw what this story needs: in `index.html`, in `#bg`, or in a scene.
+`<body class="ambient">` in `timeline/index.html` turns on one ready background: three drifting glows
+(`--glow1` to `--glow3`), a dot grid, a vignette, and a glow behind every `shot3d`.
+
+A film keeps its own copy of the engine, so it changes only when you copy a newer `engine.js` into it. In
+0.12.0 that background was always on: to keep it after the copy, add `class="ambient"` to the film's `<body>`.
+A film that keeps its old `index.html` without the class still has the vignette: delete its `#vig` rule to lose it.
 
 ## Real screens
 

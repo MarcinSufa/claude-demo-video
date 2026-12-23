@@ -5,7 +5,8 @@
 ### White flash mid-video
 
 `verify-final.py` fails only on bright runs shorter than 1 s (`FLASH_MAX_S`); a bright
-stretch of 1 s or longer is a light screen, not a flash, and is ignored.
+stretch of 1 s or longer is a light screen, not a flash, and is ignored. A bright transition you
+meant is no defect: raise the limit (`references/brand-config.md`, `verify`).
 
 **Most likely:** Playwright captured a white pre-CSS frame in `endcards.mp4` or `graph.mp4`.
 
@@ -226,8 +227,10 @@ then approve and re-run the build with the SAME env var still set.
 ### Final video larger than 10 MB
 
 Files are small by default (framed CRF 28, full-screen and timeline CRF 26), so do not compress them again.
-Check that `brand.yaml` has no `output: { quality: high }`. What is left is the picture itself: grain,
-noise and constant motion cost the most, so change those or shorten the film.
+Check that `brand.yaml` has no `output: { quality: high }`. If it still has to be smaller, keep the picture as it is:
+build with `quality: high` and encode that file once with a higher CRF
+(`ffmpeg -i in.mp4 -c:v libx264 -preset slow -crf 30 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart out.mp4`),
+or shorten the film.
 
 ## Still stuck?
 

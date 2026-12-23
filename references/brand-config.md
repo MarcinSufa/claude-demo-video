@@ -50,8 +50,8 @@ project:
 ### `palette`
 ```yaml
 palette:
-  bg:          "#0a0705"      # terminal bg (warm dark; avoid pure black)
-  fg:          "#dcd7cf"      # text foreground (cream; avoid pure white)
+  bg:          "#0a0705"      # terminal bg
+  fg:          "#dcd7cf"      # text foreground
   fg_lo:       "#a9a49c"      # dim text (subheadings, paths)
   fg_faint:    "#7a736c"      # faintest (timestamps, labels)
   accent:      "#dbaf71"      # cursor, links, highlights
@@ -220,7 +220,7 @@ those terms already baked in.
 **Top voice picks**:
 | voice_id | Tone | Best for |
 |---|---|---|
-| `en-US-AndrewNeural` | Warm, confident, authentic | Default. Anthropic-style narration. |
+| `en-US-AndrewNeural` | Warm, confident, authentic | Default |
 | `en-US-ChristopherNeural` | Reliable, authority | Enterprise / B2B |
 | `en-US-EricNeural` | Rational, calm | Technical demos |
 | `en-US-AriaNeural` | Friendly, conversational | Consumer apps |
@@ -291,6 +291,17 @@ brighter than both `white_threshold` and the file median plus `flash_margin`
 (so a light-themed app passes while a one-off white frame fails; a bright run of
 1 s or longer counts as a light screen and is ignored, `FLASH_MAX_S` in the script), and the
 captions are printed next to each scene.
+
+An intended bright transition shorter than 1 s fails too: the check cannot tell it from a capture defect.
+Look at the frame the message names, and if it is meant, do one of these, never cut the transition for the check:
+
+- set `white_threshold` just above the brightness in the message (`frame at 12.4s has YAVG 171`: use 175).
+  Both limits must be exceeded to fail, so raising one is enough, and a brighter stray white frame still fails;
+- a transition to full white leaves no room above it: `white_threshold: 255` turns the flash check off for this
+  film, so look at the cuts yourself;
+- `flash_margin` does the same job relative to the film's median brightness (the message prints that too).
+
+Only the first flash is named: build again after a change. `timeline/finish.sh` does not run this check.
 
 ### `backdrop`
 ```yaml
