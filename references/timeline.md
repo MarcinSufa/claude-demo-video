@@ -27,8 +27,11 @@ For "show me the feature" the director film is enough.
 5. `bash timeline/finish.sh frames` encodes, fits the music, mixes and writes
    `videos/final-timeline.mp4`. It refuses frames rendered to another voice (`voice.sha256` in the
    frames folder). With `music.mode: elevenlabs` it first prints an approval code; after the user's
-   yes run `DEMO_APPROVE_SPEND=<code> bash timeline/finish.sh frames`. It stops on reused scenery
-   (`references/director.md`, World); the file is small unless `output: { quality: high }`. Captions are already in the picture: do not burn them again.
+   yes run `DEMO_APPROVE_SPEND=<code> bash timeline/finish.sh frames`. It reads `brand.yaml` again: new
+   music or output settings apply at once, but a script, voice or world the storyboard did not show is refused until a new
+   `--preview`. It cannot see that the pictures follow the new world: render the film again after such a change.
+   It stops on reused scenery (`references/director.md`, World); the file is small unless `output: { quality: high }`.
+   Captions are already in the picture: do not burn them again.
 6. Watch it all: a sheet with one frame per second, plus every cut at 5 frames per second.
 
 A changed narration line changes the times: run the preview again, then step 4. Everything keyed

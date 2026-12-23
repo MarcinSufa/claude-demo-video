@@ -189,6 +189,10 @@ version made it) or belongs to another `.build/vo-words.json`.
 
 **Fix:** `node timeline/render.mjs film frames`, then `bash timeline/finish.sh frames`.
 
+### `finish.sh` says `scripts/` is older than `timeline/`
+
+Only the timeline kit was updated. Copy all of `assets/scripts` from the skill into the project's `scripts/` too.
+
 ### Build refuses citing "voiceover_sha" or "music_cfg_sha" mismatch
 
 **Cause:** the approval record (`.build/.spend-approved.json`) only covers the

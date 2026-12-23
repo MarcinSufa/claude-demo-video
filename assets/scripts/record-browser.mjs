@@ -53,7 +53,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, basename } from 'node:path';
 import { actionLabel, glowTarget, selectorCountError } from './glow_check.mjs';
-import { videoArgs } from './delivery.mjs';
+import { needsCut, videoArgs } from './delivery.mjs';
 import { KEEPALIVE_JS, isBlankWhite } from './paint_guard.mjs';
 
 const sceneFile = process.argv[2];
@@ -323,7 +323,7 @@ const webm = join(VID_DIR, webms[0].f);
 const readyLabel = (navOk && Number.isFinite(readyAt)) ? `~${readyAt.toFixed(1)}s` : '(nav incomplete)';
 console.log(`  ready ${readyLabel} · trimming first ${trimStart.toFixed(1)}s`);
 // cut-clip.py encodes again when an action asks for speed or zoom: leave the small encode to it.
-const focused = events.some(e => e.zoom || e.speed !== 1);
+const focused = needsCut(events);
 const res = spawnSync('ffmpeg', [
   '-y', '-hide_banner', '-loglevel', 'error',
   '-ss', String(trimStart), '-i', webm,

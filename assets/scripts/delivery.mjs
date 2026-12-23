@@ -13,11 +13,20 @@ const FRAMED = {
 const x264 = (rate) => ['-c:v', 'libx264', '-preset', 'slow', ...rate, '-pix_fmt', 'yuv420p'];
 
 function pick(table, quality) {
-  if (!Object.hasOwn(table, quality)) {
+  if (typeof quality !== 'string' || !Object.hasOwn(table, quality)) {
     throw new Error(`quality must be one of ${Object.keys(table).join(', ')}, got ${JSON.stringify(quality)}`);
   }
   return table[quality];
 }
+
+const number = (v) => (typeof v === 'number' || typeof v === 'string' ? Number(v) : NaN);
+
+// True when cut-clip.py will encode the clip again: the same rule as its has_work().
+export const needsCut = (events) => events.some((e) => {
+  const speed = number(e.speed);
+  const z = number(e.zoom?.z);
+  return (Number.isFinite(speed) && speed > 0 && speed !== 1) || (Number.isFinite(z) && z > 1);
+});
 
 export const videoArgs = (quality) => x264(pick(CLIP, quality));
 
