@@ -185,7 +185,9 @@ def custom_arc(custom_scenes, start_index=0, ctx=None):
             # Render a local HTML via the same browser engine, served by the http server
             src = sc["source"]
             entry["scene_spec"] = {
-                "url": f"http://localhost:8765/{os.path.basename(src)}",
+                # Relative to DEMO_BASE_URL: the port changes per build and must
+                # not reach the clip cache key.
+                "url": os.path.basename(src),
                 "output": entry["mp4"],
                 "cursor": sc.get("cursor", False),
                 "settle_ms": sc.get("settle_ms", 800),

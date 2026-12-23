@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 const W = 1920, H = 1080;
-const URL = 'http://localhost:8765/frame.html?bg=1';
+const URL = `${process.env.DEMO_BASE_URL}frame.html?bg=1`;
 const OUT_DIR = './videos';
 const BG_PNG = './videos/frame-bg.png';
 const SOURCE = './videos/final-with-captions.mp4';

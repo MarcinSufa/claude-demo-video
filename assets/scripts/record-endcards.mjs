@@ -1,7 +1,7 @@
 // Records endcards.html as a 15s 1920x1080 video using Playwright.
 // (Higher res than graph.mp4 because end cards are typography-heavy.)
 //
-// Run: node record-endcards.mjs   (server must be on :8765)
+// Run: node record-endcards.mjs   (build.sh sets DEMO_BASE_URL)
 
 import { chromium } from 'playwright';
 import { launchOptions } from './chromium_launch.mjs';
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 const W = 1920, H = 1080;
 const DURATION_MS = 15000;  // hold long enough for the closing VO line
-const URL = 'http://localhost:8765/endcards.html';
+const URL = `${process.env.DEMO_BASE_URL}endcards.html`;
 const OUT_DIR = './videos';
 
 if (!existsSync(OUT_DIR)) mkdirSync(OUT_DIR, { recursive: true });

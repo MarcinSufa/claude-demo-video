@@ -18,7 +18,7 @@ are in `SKILL.md` ("Director film"); this file is the reference behind them.
 ## Narration
 
 - One line per scene: the line says what the picture shows while it shows it.
-- At most 3 words per second (the lint flags faster lines). Budget and beats: `references/script-writing.md`.
+- At most 3 words per second (the lint flags faster lines). The default Edge voice runs at 3.1 to 3.7 at `+0%`: start a director film at `rate: "-12%"`. Budget and beats: `references/script-writing.md`.
 - Every scene over 2.5 s speaks. A silent scene is a breath (a title card), not a pause in the story.
 - Spell numbers and symbols out when they stand alone: a line the voice returns no
   word times for stops `make-vo.py` with the scene number.
@@ -200,7 +200,7 @@ the gate. Times are the seconds a scene owns the picture.
 | Message | Rule | What to do |
 |---|---|---|
 | `silent for X s` | over 2.5 s with no line, not `endcards` | Give the scene a `say:` line, or shorten its `duration:`. |
-| `fast: X words per second` | over 3.0, measured voice only | Shorten the line, or split it over two scenes. |
+| `fast: X words per second` | over 3.0, measured voice only | Several scenes: lower `voice.rate` (`-12%`, then `-20%`). One scene: shorten the line, or split it over two scenes. |
 | `long: X s` | over 12 s; `(estimated)` before a voice exists | Split the scene in two, each with its own line. |
 | `long line: X words` | a line over 20 words | Split it into two sentences or two scenes. |
 | `no note: say what is on screen` | no `note:`, and not a card with fields | Add `note:`. |
@@ -208,8 +208,9 @@ the gate. Times are the seconds a scene owns the picture.
 | `film is X s, target Y s` | over 15 % off `project.target_seconds`; `(estimated)` before a voice exists | Cut or add lines. |
 | `pace is estimated: run --preview for measured pace` | `--plan` without a voice file for this script | Information only. |
 
-Before the first `--preview`, `--plan` guesses 115 words per minute, so an estimated
-length reads long; `--preview` measures the voice and later `--plan` runs use that rate.
+Before the first `--preview`, `--plan` assumes a typical Edge TTS pace at your `voice.rate`
+(115 words per minute for ElevenLabs, which reads long); `--preview` measures the voice
+and later `--plan` runs use that rate.
 How to write lines that pass: `references/script-writing.md`.
 
 ## Gate and build checks

@@ -188,7 +188,7 @@ Scene types and options: `references/scene-config.md`.
 
 4. **For `preview`** (phone review of a built film, not the storyboard): check for a `cloudflared` binary in the project (offer to download it from
    https://github.com/cloudflare/cloudflared/releases/latest, ~50 MB), write a simple `index.html` with a
-   `<video>` per output, run `./cloudflared tunnel --url http://localhost:8765` and print the trycloudflare URL.
+   `<video>` per output, serve that folder with `python3 -m http.server 8765`, run `./cloudflared tunnel --url http://localhost:8765` and print the trycloudflare URL.
 
 ## Cost-gate protocol (ElevenLabs voice or music)
 
@@ -242,7 +242,7 @@ drift; `DEMO_STRICT_SCRIPTS=1` makes it fatal.
 - `references/director.md`: director film keys, picture table, card templates, the world, 3D shots, the lint, an ElevenLabs-voiced director film. Read when a scene has `say:`, `card:` or `type: blender`.
 - `references/timeline.md`: the frame-by-frame HTML film: steps, engine calls, capturing real screens, pitfalls. Read before a timeline film.
 - `references/scene-config.md`: every scene type and option (`browser_capture` actions, auth, `duration`, `clip`, autofit). Read when writing `scenes:` or a quick-capture scene.json beyond the minimal example.
-- `references/brand-config.md`: full `brand.yaml` schema, voices (Edge TTS, ElevenLabs), music, cost gate details, and VO writing principles (short sentences, ~115 wpm). Read when filling in `brand.yaml` or writing the voiceover.
+- `references/brand-config.md`: full `brand.yaml` schema, voices (Edge TTS, ElevenLabs), music, cost gate details, and VO writing principles (short sentences, at most 3 words per second). Read when filling in `brand.yaml` or writing the voiceover.
 - `references/setup.md`: install table, PEP 668 venv recipe, and Python resolution. Read when setting up or troubleshooting prerequisites.
 - `references/workflow.md`: what each pipeline step does, caching, file map, vendored scripts. Read when a step fails or before editing a script.
 - `references/troubleshooting.md`: white flashes, sync drift, audio truncation, browser build/library errors. Read when a build or capture misbehaves.

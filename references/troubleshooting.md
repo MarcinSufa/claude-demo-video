@@ -123,7 +123,7 @@ CSS handles uppercasing for display.
 - Terminal width 1400px (out of 1920 viewport), leaves 260px breathing room on sides
 - `mask-image: radial-gradient(...)` fades terminal edges into backdrop
 
-If still no backdrop, check that `videos/backdrop.jpg` exists and is readable by the python http server (test: `curl -I http://localhost:8765/videos/backdrop.jpg`).
+If still no backdrop, check that `videos/backdrop.jpg` exists and is readable by the python http server (test: `python3 -m http.server 8000` in `.build`, then `curl -I http://localhost:8000/videos/backdrop.jpg`).
 
 ### `vhs` command not found on Windows
 

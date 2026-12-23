@@ -100,13 +100,12 @@ class DirectorDocs(unittest.TestCase):
         self.assertEqual(len(plan), 8)
         words = sum(len(v["text"].split()) for v in cfg["voiceover"])
         self.assertLessEqual(abs(words - 140) / 140, sp.TARGET_TOLERANCE, words)
-        # 175 wpm and 0.5 s per line: what make-vo.py measures for an Edge TTS voice at +0%,
-        # where --plan's uncalibrated 115 wpm reads a 140-word script as about 78 s.
-        lengths, source = drp.director_lengths(cfg, plan, None, 175, 0.2, 0.5)
+        wpm, leading, overhead, _ = drp.resolve_wpm(cfg)
+        lengths, source = drp.director_lengths(cfg, plan, None, wpm, leading, overhead)
         self.assertEqual(source, "estimated")
         total = sum(lengths) - 0.6 * (len(lengths) - 1)
         self.assertLessEqual(abs(total - 60) / 60, sp.TARGET_TOLERANCE, total)
-        lines = sp.estimate_lines(cfg["voiceover"], 175, 0.2, 0.5)
+        lines = sp.estimate_lines(cfg["voiceover"], wpm, leading, overhead)
         self.assertEqual(sp.check_binding(lines, lengths, 0.6), [])
         windows = sp.timing_util.scene_ownership(sp.timing_util.scene_spans(lengths, 1.0, 0.6), 0.6)
         owned = [w["end"] - w["start"] for w in windows]

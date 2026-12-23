@@ -37,6 +37,19 @@ class TestResolveWpm(unittest.TestCase):
         self.assertEqual((lead, overhead), (0.0, 0.0))
         self.assertIn("voice.wpm", source)
 
+    def test_a_director_film_without_a_measurement_uses_the_edge_pace_at_its_rate(self):
+        wpm, lead, overhead, source = drp.resolve_wpm({"director": True, "voice": {"rate": "-20%"}})
+        self.assertAlmostEqual(wpm, 152.0)
+        self.assertEqual((lead, overhead), (0.2, 0.5))
+        self.assertIn("-20%", source)
+
+    def test_an_unmeasured_elevenlabs_or_unreadable_rate_keeps_the_115_default(self):
+        for voice in ({"provider": "elevenlabs", "voice_id": "v"}, {"rate": "slow"}, {"rate": "-100%"}):
+            with self.subTest(voice=voice):
+                wpm, _, overhead, source = drp.resolve_wpm({"director": True, "voice": voice})
+                self.assertEqual((wpm, overhead), (115.0, 0.0))
+                self.assertIn("uncalibrated", source)
+
     def test_explicit_wpm_accepts_string(self):
         # apply-brand.py writes config values as strings; float() must cover it.
         wpm, _, _, source = drp.resolve_wpm({"voice": {"wpm": "172"}})

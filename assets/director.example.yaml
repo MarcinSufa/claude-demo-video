@@ -37,7 +37,7 @@ typography:
 voice:
   provider: "edge-tts"
   voice_id: "en-US-AndrewNeural"
-  rate: "+0%"
+  rate: "-12%"                   # at +0% this voice runs over 3 words per second
   leading_silence: 0.2
 
 music: { mode: library, style: calm }

@@ -14,7 +14,7 @@ if (!url || !out) {
 const browser = await chromium.launch(launchOptions({ headless: true }));
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
-  await page.goto(url, { waitUntil: 'networkidle' });
+  await page.goto(new URL(url, process.env.DEMO_BASE_URL).href, { waitUntil: 'networkidle' });
   await page.waitForTimeout(Number(settle));
   await page.screenshot({ path: out, type: 'jpeg', quality: 70 });
 } finally {
