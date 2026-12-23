@@ -17,6 +17,7 @@ import sys
 
 import cards
 import say_plan
+import scenery
 
 try:
     import yaml
@@ -196,6 +197,11 @@ def runtime_config(brand, subs, mem):
         "auth": brand.get("auth", {}),
         "mascot": _coerce_mascot(brand.get("mascot", {})),
     }
+    if brand.get("world") is not None:
+        try:
+            cfg["world"] = scenery.parse_world(brand["world"])
+        except ValueError as e:
+            sys.exit(f"brand.yaml: {e}")
     scenes = cfg["scenes"] = compile_cards(cfg["scenes"])
     if _has_say(scenes.get("custom_scenes")):
         sys.exit("brand.yaml: say: works only under scenes.sequence, move the scenes there")
@@ -243,11 +249,7 @@ def build_substitutions(brand):
     end_cards = brand.get("end_cards", {})
 
     # Default palette: the dark warm "Vellum" theme the skill ships with
-    pal_defaults = {
-        "bg": "#0a0705", "fg": "#dcd7cf", "fg_lo": "#a9a49c", "fg_faint": "#7a736c",
-        "accent": "#dbaf71", "rule": "#29231f", "end_card_bg": "#1e1714",
-    }
-    for k, v in pal_defaults.items():
+    for k, v in scenery.DEFAULT_PALETTE.items():
         pal.setdefault(k, v)
 
     mem = pal.get("memory_type_colors", {})

@@ -18,7 +18,7 @@ B="$ROOT/.build"
 [ -f "$B/vo-words.json" ] || { echo "Missing $B/vo-words.json: run bash scripts/build.sh --preview first"; exit 1; }
 [ -f "$FRAMES/00000.jpg" ] || { echo "No frames in $FRAMES: run node timeline/render.mjs film <dir> first"; exit 1; }
 mkdir -p "$B/videos" "$(dirname "$OUT")"
-cp "$ROOT"/scripts/*.{py,sh} "$B/"
+cp "$ROOT"/scripts/*.{py,sh,json} "$B/"
 [ -d "$ROOT/music" ] && cp -r "$ROOT/music" "$B/"
 cd "$B"
 "$PY" - "$FRAMES/voice.sha256" <<'EOF_PY'
@@ -36,10 +36,12 @@ EOF_PY
 export DEMO_ROOT="$ROOT"
 FRAME_COUNT=$(find "$FRAMES" -name '*.jpg' | wc -l)
 DEMO_FILM_SECONDS=$(awk "BEGIN{print $FRAME_COUNT/30}"); export DEMO_FILM_SECONDS
+"$PY" scenery.py check-reuse
 "$PY" spend-gate.py check
 ffmpeg -y -hide_banner -loglevel error -framerate 30 -start_number 0 -i "$FRAMES/%05d.jpg" \
   -c:v libx264 -preset slow -crf 26 -tune stillimage -pix_fmt yuv420p -movflags +faststart videos/final-rough.mp4
 bash make-music.sh
 DEMO_TIMELINE=1 bash mix-final.sh
 ffmpeg -y -hide_banner -loglevel error -i videos/final-with-audio.mp4 -c:v copy -c:a aac -b:a 128k -movflags +faststart "$OUT"
+"$PY" scenery.py record
 echo "Done -> $OUT"

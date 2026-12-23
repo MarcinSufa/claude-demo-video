@@ -135,7 +135,7 @@ fi
 # ─── 1. Compile brand → .build/ + copy runtime scripts ──────────────────
 step 10 "Compiling brand.yaml"
 "$PY" "$SKILL_SCRIPTS/apply-brand.py" --brand brand.yaml --templates templates --out "$BUILD"
-cp "$SKILL_SCRIPTS"/{make-vo.py,make-captions.py,make-music.sh,plan-scenes.py,build-scenes.sh,assemble.sh,mix-final.sh,burn-captions.sh,record-frame.mjs,record-graph.mjs,record-endcards.mjs,record-browser.mjs,cut-clip.py,make-before-after.py,make-auth.mjs,timing_util.py,say_plan.py,fit-scenes.py,check-timing.py,dry-run-plan.py,normalize-clip.py,scene_cache.py,prereqs.py,autofit.py,mascot_data.py,render-mascot.py,resolve-mascot-timeline.py,overlay-mascot.py,mascot_brand.py,shade_sprite.py,import-spritesheet.py,gen-pixellab.py,diorama_layout.py,make-diorama.py,diorama_plan.py,fetch-music.py,glow_check.mjs,paint_guard.mjs,chromium_launch.mjs,verify-final.py,make-storyboard.py,shot-still.mjs,render-blender.py,elevenlabs_api.py,vo_audio.py,spend-gate.py,music_plan.py,make-music-elevenlabs.py} "$BUILD/"
+cp "$SKILL_SCRIPTS"/{make-vo.py,make-captions.py,make-music.sh,plan-scenes.py,build-scenes.sh,assemble.sh,mix-final.sh,burn-captions.sh,record-frame.mjs,record-graph.mjs,record-endcards.mjs,record-browser.mjs,cut-clip.py,make-before-after.py,make-auth.mjs,timing_util.py,say_plan.py,fit-scenes.py,check-timing.py,dry-run-plan.py,normalize-clip.py,scene_cache.py,prereqs.py,autofit.py,mascot_data.py,render-mascot.py,resolve-mascot-timeline.py,overlay-mascot.py,mascot_brand.py,shade_sprite.py,import-spritesheet.py,gen-pixellab.py,diorama_layout.py,make-diorama.py,diorama_plan.py,fetch-music.py,glow_check.mjs,paint_guard.mjs,chromium_launch.mjs,verify-final.py,make-storyboard.py,shot-still.mjs,render-blender.py,elevenlabs_api.py,vo_audio.py,spend-gate.py,music_plan.py,make-music-elevenlabs.py,scenery.py,scenery_known.json} "$BUILD/"
 mkdir -p "$BUILD/videos"
 
 cd "$BUILD"
@@ -157,7 +157,7 @@ VO_LABEL="Edge TTS"; [ "$VOICE_PROVIDER" = "elevenlabs" ] && VO_LABEL="ElevenLab
 
 # A director film builds only the script its storyboard was made from, checked
 # before the spend gate so a stale script is never offered for approval.
-[ "$PLAN_ONLY" = "1" ] || [ "$PREVIEW" = "1" ] || "$PY" make-storyboard.py --check || exit $?
+[ "$PLAN_ONLY" = "1" ] || [ "$PREVIEW" = "1" ] || { "$PY" make-storyboard.py --check && "$PY" scenery.py check; } || exit $?
 
 # ─── ElevenLabs spend gate: cost estimate/refusal, no network I/O ──────
 # --plan shows what WOULD be billed (estimate); a real build refuses any
@@ -247,7 +247,7 @@ PY
     rm -f ".scene-$id.json"
     if [ -n "$reason" ]; then rm -f "$still"; echo "preview: no still for $id ($reason)"; fi
   done 3< .preview/rows.tsv
-  step 90 "Storyboard";             "$PY" make-storyboard.py
+  step 90 "Storyboard";             "$PY" make-storyboard.py; "$PY" scenery.py recent
   cd "$ROOT"; mkdir -p videos
   cp "$BUILD/videos/storyboard.html" videos/
   echo ""
@@ -339,8 +339,8 @@ fi
 if "$PY" prereqs.py needs-blender scene-plan.json; then
   "$PY" render-blender.py --find >/dev/null || {
     echo "Missing: Blender (winget install BlenderFoundation.Blender, or set BLENDER=/path/to/blender)"; exit 1; }
-  [ -f "$DEMO_BLENDER_KIT/dvkit.py" ] || {
-    echo "Missing: blender kit folder (copy assets/blender from the skill into demo-video/blender)"; exit 1; }
+  [ -f "$DEMO_BLENDER_KIT/dvkit.py" ] ||
+    echo "Note: no blender kit folder, a shot that imports dvkit needs assets/blender from the skill in demo-video/blender"
 fi
 
 # ─── node_modules + backdrop into .build/ ───────────────────────────────
@@ -385,6 +385,7 @@ cd "$ROOT"; mkdir -p videos
 cp "$BUILD/videos/final-framed.mp4" videos/
 cp "$BUILD/videos/final-with-captions.mp4" videos/ 2>/dev/null || true
 cp "$BUILD/captions.srt" videos/ 2>/dev/null || true
+(cd "$BUILD" && "$PY" scenery.py record)
 
 echo ""
 echo "Done -> videos/final-framed.mp4"

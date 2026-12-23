@@ -77,11 +77,11 @@ class DirectorMain(unittest.TestCase):
         os.chdir(self._cwd)
         self._tmp.cleanup()
 
-    def _run(self, cfg):
+    def _run(self, cfg, plan=PLAN):
         with open("config.json", "w", encoding="utf-8") as f:
             json.dump(cfg, f)
         with open("scene-plan.json", "w", encoding="utf-8") as f:
-            json.dump({"scenes": _plan()}, f)
+            json.dump({"scenes": plan}, f)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             rc = drp.main()
@@ -93,6 +93,11 @@ class DirectorMain(unittest.TestCase):
         self.assertIn("fit: estimated, no matching voice file", out)
         self.assertIn("Predicted video length:      ~", out)
         self.assertNotIn("indeterminate", out)
+
+    def test_a_blender_film_without_a_world_is_flagged_and_still_planned(self):
+        rc, out = self._run(CFG, [PLAN[0], dict(PLAN[1], type="blender"), PLAN[2]])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("missing place, hero, props, palette, why", out)
 
     def test_measured_fit_says_so(self):
         with open("vo-words.json", "w", encoding="utf-8") as f:

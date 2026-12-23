@@ -97,6 +97,17 @@ class BuildHtml(unittest.TestCase):
         self.assertIn("&lt;script&gt;alert(1)", html)
         self.assertIn("A &amp; B", html)
 
+    def test_the_world_and_the_film_flags_stand_above_the_scenes_escaped(self):
+        rows = ms.scene_rows(PLAN, ITEMS, LINES, 0.6)
+        world = {"place": "a <b>harbour</b>", "hero": "a lighthouse", "props": ["buoy", "rope & hook"],
+                 "why": "it is about the way in", "reuse": "part two"}
+        page = ms.build_html(rows, {}, "QUJD", "Demo", None, 0.2, world, ["world: is missing palette"])
+        for text in ("a &lt;b&gt;harbour&lt;/b&gt;", "buoy, rope &amp; hook", "part two", "world: is missing palette"):
+            self.assertIn(text, page)
+        self.assertLess(page.index("a lighthouse"), page.index('<section id="s1"'))
+        self.assertEqual(ms.build_html(rows, {}, "QUJD", "Demo", None, 0.2),
+                         ms.build_html(rows, {}, "QUJD", "Demo", None, 0.2, {}, []))
+
 
 if __name__ == "__main__":
     unittest.main()

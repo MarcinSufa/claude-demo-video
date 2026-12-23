@@ -17,6 +17,7 @@ KIT = ROOT / "assets" / "timeline"
 DOC = ROOT / "references" / "timeline.md"
 sys.path.insert(0, str(ROOT / "assets" / "scripts"))
 import say_plan  # noqa: E402
+from test_scenery import OLD_SET  # noqa: E402
 
 BASH = shutil.which("bash")
 NODE_MODULES = os.environ.get("DEMO_SMOKE_NODE_MODULES")
@@ -218,7 +219,8 @@ class Finish(unittest.TestCase):
         base = {k: v for k, v in os.environ.items()
                 if not k.startswith("DEMO_") and k != "ELEVENLABS_API_KEY"}
         return subprocess.run([BASH, "timeline/finish.sh", "frames"], cwd=self.project, timeout=300,
-                              env={**base, "PYTHON": sys.executable, **env}, capture_output=True, text=True)
+                              env={**base, "PYTHON": sys.executable,
+                                   "DEMO_SCENERY_HISTORY": str(self.project / "history.json"), **env}, capture_output=True, text=True)
 
     def encoded(self):
         return (self.build / "videos" / "final-rough.mp4").exists()
@@ -250,6 +252,22 @@ class Finish(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("--preview", r.stdout + r.stderr)
         self.assertFalse(self.encoded())
+
+    def test_reused_scenery_is_refused_until_the_plan_says_why(self):
+        shots = self.project / "timeline" / "shots"
+        shots.mkdir(exist_ok=True)
+        (shots / "yard.py").write_text(OLD_SET, encoding="utf-8")
+        r = self.finish()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("reused scenery: timeline/shots/yard.py", r.stderr)
+        self.assertFalse(self.encoded())
+        cfg = json.loads((self.build / "config.json").read_text(encoding="utf-8"))
+        cfg["world"] = {"place": "a yard", "reuse": "part two of a series"}
+        (self.build / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+        r = self.finish()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        film = json.loads((self.project / "history.json").read_text(encoding="utf-8"))["films"][0]
+        self.assertEqual(film["world"]["place"], "a yard")
 
     def test_paid_music_is_approved_before_the_encode(self):
         self.config("elevenlabs")

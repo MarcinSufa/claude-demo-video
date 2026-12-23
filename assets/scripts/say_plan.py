@@ -293,6 +293,8 @@ def timing_sha(voiceover, voice):
 
 def preview_sha(cfg):
     payload = {k: cfg.get(k) for k in ("scenes", "voiceover", "voice")}
+    if cfg.get("world"):
+        payload["world"] = cfg["world"]
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
 

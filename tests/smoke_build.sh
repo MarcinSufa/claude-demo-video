@@ -55,6 +55,7 @@ have ffmpeg || fail "ffmpeg not found"
 "$PY" -c "import yaml" 2>/dev/null || fail "pyyaml not found ($PY -m pip install pyyaml)"
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+export DEMO_SCENERY_HISTORY="$TMP/scenery.json"
 PROJ="$TMP/demo-video"; mkdir -p "$PROJ"/{scripts,templates,mascots,mockups,footage}
 cp "$ASSETS"/scripts/* "$PROJ/scripts/" 2>/dev/null || true
 cp -r "$ASSETS"/templates/* "$PROJ/templates/" 2>/dev/null || true
@@ -239,7 +240,7 @@ FIRST=$(ffmpeg -hide_banner -i videos/final-framed.mp4 -af silencedetect=noise=-
 echo "   director build OK (built twice, source intact, first sound ${FIRST} s)"
 
 rm mockups/b.html
-# A blender scene appears only in the preview: the full build would need the kit folder.
+# A blender scene without a world: the preview works and flags it, the full build stops.
 mkdir -p shots
 cat > shots/cube.py <<'SHOT'
 import os, sys
@@ -280,10 +281,14 @@ if "$PY" scripts/render-blender.py --find >/dev/null; then
 else
   grep -q "preview: no still for $SHOT_ID (needs Blender)" "$TMP/preview.log" || { cat "$TMP/preview.log"; fail "--preview did not say why the blender scene has no still"; }
 fi
-echo "   director preview OK (videos/storyboard.html, missing mockup flagged, card and blender stills)"
+grep -q "film: world: in brand.yaml is missing place" "$TMP/preview.log" || { cat "$TMP/preview.log"; fail "--preview did not flag the missing world"; }
+rc=0; bash scripts/build.sh > "$TMP/world.log" 2>&1 || rc=$?
+{ [ "$rc" = "1" ] && grep -q "^world: in brand.yaml is missing place" "$TMP/world.log"; } \
+  || { tail -30 "$TMP/world.log"; fail "a 3D film without a world exited $rc, expected the stop (1)"; }
+echo "   director preview OK (videos/storyboard.html, missing mockup and world flagged, card and blender stills)"
 
 # Blender tier: a fresh scaffold laid out exactly as SKILL.md's init step, the
-# example shots copied into shots/, one blender scene (after a mockup) fitted to its line.
+# example shots copied into shots/, one blender scene per shot (after a mockup) fitted to its line.
 if ! "$PY" "$ASSETS/scripts/render-blender.py" --find >/dev/null; then
   echo "== blender smoke: SKIP (Blender not installed) =="
   echo "SMOKE PASS"; exit 0
@@ -291,12 +296,12 @@ fi
 echo "== blender smoke =="
 D="$TMP/blender-film"; A="$ASSETS"
 mkdir -p "$D"/{scripts,templates,mascots,music,mockups}
-cp "$A"/scripts/* "$D/scripts/"; cp -r "$A"/templates/* "$D/templates/"
+find "$A/scripts" -maxdepth 1 -type f -exec cp {} "$D/scripts/" \; ; cp -r "$A"/templates/* "$D/templates/"
 cp "$A"/mascots/*.json "$D/mascots/"; cp -r "$A"/music/* "$D/music/"
 cp -r "$A/blender" "$D/"
 cp "$A/brand.example.yaml" "$D/brand.yaml"; cp "$A/mockup.example.html" "$D/mockups/example.html"
 cp "$A/package.example.json" "$D/package.json"
-mkdir -p "$D/shots"; cp "$A"/blender/examples/{problem,verified,delivery_props}.py "$D/shots/"
+mkdir -p "$D/shots"; cp "$A"/blender/examples/*.py "$D/shots/"
 cat > "$D/brand.yaml" <<'Y'
 project: { name: "Smoke", url: "smoke.test", version_tag: "v0" }
 palette: { bg: "#0a0705", fg: "#dcd7cf", accent: "#dbaf71", rule: "#29231f", end_card_bg: "#1e1714" }
@@ -308,9 +313,19 @@ backdrop: { type: "color", color: "#0a0705" }
 scenes:
   sequence:
     - { type: html_mockup, source: "mockups/example.html", say: "A plain page opens the film." }
-    - { type: blender, script: "shots/verified.py", samples: 4, pct: 10, say: "One truck arrives and the site turns green." }
+SHOTS
 end_cards: { tagline: "Smoke.", spec_line: "a - b - c", url_pill: "smoke.test" }
+world: { place: "a test bench", hero: "a cube", props: ["a ramp"], palette: "grey", why: "it is a test", reuse: "the test builds the shipped examples" }
 Y
+"$PY" - "$D" <<'PY'
+import pathlib, sys
+film = pathlib.Path(sys.argv[1])
+shots = [p.name for p in sorted((film / "shots").glob("*.py")) if "sys.argv" in (t := p.read_text(encoding="utf-8")) or "parse_args" in t]
+rows = "\n".join(f'    - {{ type: blender, script: "shots/{s}", samples: 4, pct: 10, say: "One example shot follows the plain page." }}' for s in shots)
+assert shots, "no shot among the kit examples"
+brand = film / "brand.yaml"
+brand.write_text(brand.read_text(encoding="utf-8").replace("SHOTS", rows), encoding="utf-8")
+PY
 cd "$D"
 ln -s "$NM" node_modules 2>/dev/null || cp -r "$NM" node_modules
 if ! bash scripts/build.sh --preview > "$TMP/preview-blender.log" 2>&1; then
@@ -320,11 +335,14 @@ fi
 if ! bash scripts/build.sh > "$TMP/build-blender.log" 2>&1; then
   tail -30 "$TMP/build-blender.log"; fail "blender build exited non-zero"
 fi
-read -r BCLIP BFIT <<< "$("$PY" -c "import json;s=next(s for s in json.load(open('.build/scene-plan.json'))['scenes'] if s['type']=='blender');print(s['mp4'], s['fit_duration'])" 2>/dev/null)"
-[ -f ".build/$BCLIP" ] || { tail -30 "$TMP/build-blender.log"; fail "no blender clip built (.build/$BCLIP)"; }
-BDUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 ".build/$BCLIP" 2>/dev/null)
-"$PY" -c "import sys; sys.exit(0 if abs(float('${BDUR:-0}') - float('${BFIT:-0}')) <= 0.05 else 1)" \
-  || fail "blender clip is ${BDUR}s, its fit_duration is ${BFIT}s"
-nonblank ".build/$BCLIP" 0.5 || fail "blender clip looks blank"
-echo "   blender OK (.build/$BCLIP, ${BDUR}s, fit ${BFIT}s)"
+"$PY" -c "import json;[print(s['mp4'], s['fit_duration']) for s in json.load(open('.build/scene-plan.json'))['scenes'] if s['type']=='blender']" | tr -d '\r' > "$TMP/blender-clips"
+while read -r BCLIP BFIT <&3; do
+  [ -f ".build/$BCLIP" ] || { tail -30 "$TMP/build-blender.log"; fail "no blender clip built (.build/$BCLIP)"; }
+  BDUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 ".build/$BCLIP" 2>/dev/null)
+  "$PY" -c "import sys; sys.exit(0 if abs(float('${BDUR:-0}') - float('${BFIT:-0}')) <= 0.05 else 1)" \
+    || fail "blender clip $BCLIP is ${BDUR}s, its fit_duration is ${BFIT}s"
+  nonblank ".build/$BCLIP" 0.5 || fail "blender clip $BCLIP looks blank"
+  echo "   blender OK (.build/$BCLIP, ${BDUR}s, fit ${BFIT}s)"
+done 3< "$TMP/blender-clips"
+grep -q "a test bench" "$DEMO_SCENERY_HISTORY" || fail "the finished film is not in the scenery history"
 echo "SMOKE PASS"
