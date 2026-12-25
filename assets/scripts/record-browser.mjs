@@ -62,6 +62,7 @@ if (!sceneFile || !existsSync(sceneFile)) {
   process.exit(1);
 }
 const scene = JSON.parse(readFileSync(sceneFile, 'utf-8'));
+scene.url = new URL(scene.url, process.env.DEMO_BASE_URL).href;
 
 const W = scene.viewport?.width ?? 1920;
 const H = scene.viewport?.height ?? 1080;

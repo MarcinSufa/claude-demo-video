@@ -1,6 +1,6 @@
 """dry-run-plan.py -- P3-1 fast pre-flight (no TTS, no capture, no encode).
 
-Estimates voiceover length from word count (~115 wpm) and, when every scene
+Estimates voiceover length from word count and, when every scene
 declares a `duration:`, predicts the final video length via the validated model
 (timing_util.predict_video_seconds). Prints a per-scene table and a PASS/WARN
 verdict so the P0-1 truncation risk surfaces in ~1s, before any heavy work.
@@ -9,6 +9,7 @@ verdict so the P0-1 truncation risk surfaces in ~1s, before any heavy work.
 """
 import json
 import os
+import re
 import sys
 
 import say_plan
@@ -20,6 +21,22 @@ PLAN = os.environ.get("DEMO_PLAN", "scene-plan.json")
 
 
 CALIBRATION_CACHE = "vo-calibration.json"
+
+# en-US-AndrewNeural at +0%: 188 to 224 wpm over three director scripts (two scaled from -12% and -20%),
+# with about 0.5 s of silence per line on top of the pauses.
+EDGE_WPM = 190.0
+EDGE_LINE_OVERHEAD = 0.5
+
+
+def _unmeasured_pace(cfg):
+    """(wpm, per_line_overhead, label) when this voice was never measured."""
+    voice_cfg = cfg.get("voice", {})
+    rate = re.fullmatch(r"([+-]\d+)%", str(voice_cfg.get("rate", "+0%")).strip())
+    if cfg.get("director") and voice_cfg.get("provider", "edge-tts") == "edge-tts" and rate:
+        wpm = EDGE_WPM * (1 + int(rate.group(1)) / 100)
+        if wpm > 0:
+            return wpm, EDGE_LINE_OVERHEAD, f"typical Edge TTS pace at rate {rate.group(0)}"
+    return 115.0, 0.0, "uncalibrated default (115 wpm)"
 
 
 def scene_duration(entry):
@@ -59,7 +76,7 @@ def resolve_wpm(cfg):
     """Which wpm --plan should use, and where it came from.
 
     Resolution order: explicit voice.wpm always wins > a calibration-cache
-    hit for this exact (voice_id, rate) > the uncalibrated 115 default. --plan
+    hit for this exact (voice_id, rate) > the unmeasured pace (_unmeasured_pace). --plan
     prints the source so a stale/absent cache is never mistaken for a
     calibrated estimate.
 
@@ -75,11 +92,12 @@ def resolve_wpm(cfg):
     brand.yaml key (see brand-config.md, read by make-vo.py as
     LEADING_OFFSET_SEC) -- instead of a bare 0.0. per_line_overhead has no
     such brand.yaml key (it's segment padding, only ever measured from a
-    real build), so it stays 0.0 until a cache entry exists.
+    real build), so it comes from _unmeasured_pace until a cache entry exists.
 
     Returns (wpm, leading_offset, per_line_overhead, source_label).
     """
     voice_cfg = cfg.get("voice", {})
+    fallback_wpm, fallback_overhead, fallback_source = _unmeasured_pace(cfg)
 
     entry = None
     if os.path.exists(CALIBRATION_CACHE):
@@ -95,7 +113,7 @@ def resolve_wpm(cfg):
     else:
         # Same default make-vo.py itself uses for LEADING_OFFSET_SEC.
         cached_leading = _safe_float(voice_cfg.get("leading_silence"), default=0.2)
-        cached_overhead = 0.0
+        cached_overhead = fallback_overhead
 
     explicit = voice_cfg.get("wpm")
     if explicit is not None:
@@ -110,8 +128,8 @@ def resolve_wpm(cfg):
         # and either divide by zero or produce a nonsensical estimate. It
         # must still carry cached_leading/cached_overhead --
         # only the RATE is invalid, not the leading-silence/overhead terms.
-        return (115.0, cached_leading, cached_overhead,
-                "uncalibrated default (115 wpm) -- voice.wpm invalid")
+        return (fallback_wpm, cached_leading, cached_overhead,
+                f"{fallback_source} -- voice.wpm invalid")
 
     cached_wpm = _cached_wpm(entry)
     if cached_wpm is not None:
@@ -122,13 +140,13 @@ def resolve_wpm(cfg):
         # don't crash or silently divide by zero downstream, label it
         # clearly. Still carry that entry's own leading_offset/overhead:
         # only the wpm field in it is unusable.
-        return (115.0, cached_leading, cached_overhead,
-                "uncalibrated default (115 wpm) -- cached wpm invalid")
+        return (fallback_wpm, cached_leading, cached_overhead,
+                f"{fallback_source} -- cached wpm invalid")
 
     # No cache entry at all -- the common case (fresh checkout, nothing built
     # yet). cached_leading already fell back to voice.leading_silence (or its
     # 0.2 default) above; return it rather than discarding it.
-    return 115.0, cached_leading, cached_overhead, "uncalibrated default (115 wpm)"
+    return fallback_wpm, cached_leading, cached_overhead, fallback_source
 
 
 def load_words(path="vo-words.json"):

@@ -2,8 +2,8 @@
 // Output: ./videos/graph.webm  →  converted to graph.mp4 via ffmpeg.
 //
 // build.sh runs this from the .build dir. To run it by hand there:
-//   1) python3 -m http.server 8765   (in another terminal, in .build)
-//   2) node record-graph.mjs
+//   1) python3 -m http.server 8000   (in another terminal, in .build)
+//   2) DEMO_BASE_URL=http://127.0.0.1:8000/ node record-graph.mjs
 // Needs playwright in node_modules (npx playwright install chromium) and ffmpeg.
 
 import { chromium } from 'playwright';
@@ -14,7 +14,7 @@ import { join } from 'node:path';
 
 const W = 1280, H = 720;
 const DURATION_MS = 15000;
-const URL = 'http://localhost:8765/graph.html';
+const URL = `${process.env.DEMO_BASE_URL}graph.html`;
 const OUT_DIR = './videos';
 
 if (!existsSync(OUT_DIR)) mkdirSync(OUT_DIR, { recursive: true });

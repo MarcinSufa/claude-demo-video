@@ -45,14 +45,21 @@ link_node_modules() {
   [ -e node_modules ] || ln -s "$ROOT/node_modules" node_modules 2>/dev/null || cp -r "$ROOT/node_modules" node_modules
 }
 
-# Local server for Playwright HTML scenes (serves .build/)
+# Local server for Playwright HTML scenes (serves .build/). The system picks a free
+# port: on a fixed one, a second build would record the first build's pages.
 start_server() {
-  if ! curl -s -o /dev/null http://localhost:8765/; then
-    "$PY" -m http.server 8765 >/dev/null 2>&1 &
-    SERVER_PID=$!
-    trap "kill $SERVER_PID 2>/dev/null || true" EXIT
-    sleep 1
-  fi
+  local port="" i
+  : > .server.log
+  "$PY" -u -m http.server 0 --bind 127.0.0.1 >.server.log 2>/dev/null &
+  SERVER_PID=$!
+  trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+  for ((i = 0; i < 100; i++)); do
+    port=$(sed -n 's/.* port \([0-9][0-9]*\).*/\1/p' .server.log)
+    [ -n "$port" ] && break
+    sleep 0.1
+  done
+  [ -n "$port" ] || { echo "The local page server did not start"; exit 1; }
+  export DEMO_BASE_URL="http://127.0.0.1:$port/"
 }
 
 middle_frame() {               # middle_frame <clip> <out.jpg>
@@ -178,7 +185,7 @@ if [ "$PLAN_ONLY" = "1" ]; then
 fi
 
 # html_mockup scenes: the http server serves THIS dir (.build), so user mockups
-# must be copied in (record-browser hits http://localhost:8765/<basename>).
+# must be copied in (record-browser opens $DEMO_BASE_URL<basename>).
 if [ -d "$ROOT/mockups" ]; then
   cp "$ROOT"/mockups/*.html . 2>/dev/null || true
 fi

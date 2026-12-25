@@ -154,6 +154,12 @@ from `mockups/example.html` (scaffolded by `init`). The recorder injects your
 record as a white flash. The recorder keeps the page repainting and re-records once if
 the first frame is still blank white.
 
+- Only `mockups/*.html` reaches the build, by file name. Put images, fonts and CSS inside the
+  file (`data:` URIs, inline `<style>`): a relative `img/logo.png` shows up broken.
+- `settle_ms` (default 800) is the wait before the storyboard still and before the first
+  action. A page that animates in needs its animation length plus about 300 ms, or the still
+  shows it half drawn.
+
 ### `card:` on `html_mockup`: a built-in card instead of a source file
 
 ```yaml

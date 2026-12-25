@@ -105,13 +105,13 @@ and one line per finding, `scene N` or `film` first:
 | `line and note share no word: check the picture` | The picture may not show what the line says. Look; reword the note or change the picture. It is a word match, not proof: a right pair can trip it. |
 | `long line: X words` | Split it into two sentences, or over two scenes. |
 | `long: X s` | Split the scene in two, each with its own line. Marked `(estimated)` before `--preview`: check it again on the measured voice first. |
-| `fast: X words per second` | Only after `--preview`, on the measured voice: shorten the line. |
+| `fast: X words per second` | Only after `--preview`, on the measured voice: several scenes, lower `voice.rate`; one scene, shorten the line. |
 | `film is X s, target Y s` | More than 15 % off `project.target_seconds`: cut or add lines. |
 | `pace is estimated: run --preview for measured pace` | Information: pace is not checked until the voice exists. |
 
 Lint never stops the build; the storyboard is the gate. Before the first `--preview` the
-lengths come from a 115 words per minute guess, which reads a 140-word, 60 s script as
-about 78 s (lengths marked `(estimated)`). Trust the word budget until then. `--preview` makes the
+lengths come from a typical Edge TTS pace at your `voice.rate` (marked `(estimated)`; an
+ElevenLabs voice is guessed at 115 words per minute, which reads long). `--preview` makes the
 voice (Edge TTS is free; ElevenLabs asks the spend gate first), measures it, and prints the
 same lint on the measured lines under the storyboard; later `--plan` runs use the measured
 rate.
